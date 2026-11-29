@@ -2506,5 +2506,99 @@ class TestClearFilters(unittest.TestCase):
         for part in ("f.q.trim()", "FACETS.some((k) => f[k].length)", 'f.scored !== "all"', 'f.owned !== "all"'):
             self.assertIn(part, any_filter)
 
+class TestExportRatings(AppCase):
+    """Export ratings: every review as one row a person can read without the app — the bottle,
+    the ten scores, the total and medal, the notes — written to one file beside the workbook."""
+
+    def export(self, client=None):
+        return (client or self.c).post("/api/export/reviews")
+
+    def table(self):
+        import csv
+        with open(self.tmp / "Tasting reviews.csv", newline="", encoding="utf-8-sig") as fh:
+            rows = list(csv.reader(fh))
+        return rows[0], [dict(zip(rows[0], r)) for r in rows[1:]]
+
+    def test_it_writes_one_file_beside_the_workbook_and_says_where(self):
+        self._post({"spirit_id": "B-18", "scores": dict(EXAMPLE_CARD)})
+        r = self.export()
+        self.assertEqual(r.status_code, 200, r.get_json())
+        body = r.get_json()
+        self.assertEqual((body["count"], body["name"]), (1, "Tasting reviews.csv"))
+        self.assertEqual(Path(body["path"]), self.tmp / "Tasting reviews.csv",
+                         "the folder the rollup workbook is configured to live in")
+        self.assertTrue(Path(body["path"]).exists())
+
+    def test_a_row_is_the_bottle_the_scores_and_the_notes(self):
+        self._post({"spirit_id": "S-1", "scores": dict(EXAMPLE_CARD), "date": "2026-10-02",
+                    "venue": "Home", "notes": {"aroma": "toffee", "finish": "long", "overall": "again"}})
+        self.export()
+        header, rows = self.table()
+        row = rows[0]
+        self.assertEqual((row["date"], row["code"], row["kind"], row["distillery"], row["name"]),
+                         ("2026-10-02", "S-1", "Sample", "Sample Co", "Test Rye"))
+        self.assertEqual((row["age"], row["type"], row["proof"]), ("8", "Rye", "120.0"))
+        self.assertEqual(row["Flavor (/20)"], str(EXAMPLE_CARD["flavor"]))
+        self.assertEqual((row["total (/100)"], row["medal"], row["counted_in_average"]), ("66", "Bronze", "yes"))
+        self.assertEqual((row["overall_note"], row["category_notes"]), ("again", "Aroma: toffee | Finish: long"))
+        self.assertEqual(sum(1 for h in header if h.endswith(")") and "(/" in h), 11, "ten scores and the total")
+
+    def test_an_age_in_words_and_a_bar_pour_are_both_named(self):
+        self._post({"spirit_id": "B-18", "scores": dict(EXAMPLE_CARD), "date": "2026-10-01"})
+        j = store_mod.Journal(self.tmp / "journal", rubric_mod.load_rubric()).ensure()
+        enc = j.write_encounter(name="Back Bar Cask", distillery="Somewhere", age=12, entered_from="phone")
+        j.write_tasting(spirit_id=enc["encounter_uid"], scores=dict(EXAMPLE_CARD), date="2026-10-03",
+                        entered_from="phone")
+        self.export()
+        _, rows = self.table()
+        self.assertEqual([(r["code"][:2], r["kind"], r["name"], r["age"]) for r in rows],
+                         [("B-", "Bottle", "Single Barrel", "NAS"), ("X-", "Bar pour", "Back Bar Cask", "12")],
+                         "oldest first; the pour by its X- code, never the id the card holds")
+
+    def test_exporting_again_writes_over_the_one_file(self):
+        self._post({"spirit_id": "B-18", "scores": dict(EXAMPLE_CARD)})
+        self.export()
+        self._post({"spirit_id": "S-1", "scores": dict(EXAMPLE_CARD)})
+        self.assertEqual(self.export().get_json()["count"], 2)
+        self.assertEqual(len(self.table()[1]), 2)
+        self.assertEqual(sorted(p.name for p in self.tmp.iterdir() if p.is_file() and "export" in p.name.lower()
+                                or p.name.endswith(".csv")), ["Tasting reviews.csv"],
+                         "one current copy, and no temporary file left behind")
+
+    def test_a_deleted_review_is_not_exported(self):
+        made = self._post({"spirit_id": "B-18", "scores": dict(EXAMPLE_CARD)}).get_json()["tasting"]
+        self.c.delete("/api/tasting/%s" % made["tasting_id"])
+        self.assertEqual(self.export().get_json()["count"], 0)
+        self.assertEqual(self.table()[1], [])
+
+    def test_a_file_open_in_excel_is_said_plainly_and_nothing_is_left_behind(self):
+        self._post({"spirit_id": "B-18", "scores": dict(EXAMPLE_CARD)})
+        with mock.patch.object(app_mod.os, "replace", side_effect=PermissionError("in use")):
+            r = self.export()
+        self.assertEqual(r.status_code, 409)
+        self.assertIn("Close it there", r.get_json()["error"])
+        self.assertEqual([p.name for p in self.tmp.iterdir() if p.name.startswith(".export-")], [])
+
+    def test_the_file_is_never_one_the_workbook_could_be_mistaken_for(self):
+        self.assertNotIn("collection", app_mod.EXPORT_NAME.lower())
+        self.assertTrue(app_mod.EXPORT_NAME.endswith(".csv"))
+
+    def test_show_in_folder_takes_no_path_from_the_page(self):
+        self.assertEqual(self.c.post("/api/export/reviews/reveal").status_code, 404, "nothing exported yet")
+        self.export()
+        with mock.patch.object(app_mod.subprocess, "Popen") as popen:
+            r = self.c.post("/api/export/reviews/reveal", json={"path": "C:/Windows/System32"})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(Path(r.get_json()["path"]), self.tmp / "Tasting reviews.csv")
+        if popen.called:                                       # only on Windows
+            self.assertIn("Tasting reviews.csv", popen.call_args[0][0])
+            self.assertNotIn("System32", popen.call_args[0][0])
+
+    def test_the_table_offers_it(self):
+        src = (ROOT / "static" / "table.js").read_text(encoding="utf-8")
+        self.assertIn('id: "t-export", onclick: exportRatings,', src)
+        self.assertIn('api("/api/export/reviews", { method: "POST" })', src)
+        self.assertIn('"Show in folder"', src)
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

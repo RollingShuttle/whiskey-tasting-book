@@ -398,7 +398,13 @@ const TableView = (() => {
         : null,
       el("button", { type: "button", class: "ghost",
                      onclick: () => { T.chooser = !T.chooser; render(); } }, "Columns"),
-      el("button", { type: "button", class: "ghost", onclick: () => exportCSV(list) }, "CSV"));
+      el("button", { type: "button", class: "ghost", onclick: () => exportCSV(list),
+                     title: "The rows and columns on screen, as a file" }, "CSV"),
+      // Not what is on screen: every review there is, each with its bottle, its ten scores and
+      // its notes — the file to hand to someone, or something, that has never seen the app.
+      el("button", { type: "button", class: "ghost", id: "t-export", onclick: exportRatings,
+                     title: "Every review with its bottle, its ten scores and your notes, as one "
+                          + "spreadsheet file beside the workbook" }, "Export ratings"));
 
     const sel = controls.querySelector('select[aria-label="Ownership"]');
     if (sel) sel.value = f.owned;
@@ -730,6 +736,24 @@ const TableView = (() => {
       ? `${list.length} of ${rows().length} spirits · ${scored} scored`
       : `${list.length} of ${rows().length} tastings`;
     return el("div", { class: "t-footer" }, bits);
+  }
+
+  // ------------------------------------------------------------- export ratings
+  /** The server writes the file — always the same name, in the same folder, written over each
+      time — and says where. A download would land wherever the window's downloads go, under a
+      new name every time; this is one current copy in a place that can be named. */
+  async function exportRatings() {
+    try {
+      const r = await api("/api/export/reviews", { method: "POST" });
+      showStatus("ok", el("span", {},
+        `Exported ${r.count} review${r.count === 1 ? "" : "s"} to ${r.path} `,
+        el("button", { class: "link", type: "button",
+                       onclick: () => api("/api/export/reviews/reveal", { method: "POST" })
+                         .catch((e) => showStatus("err", `Could not open the folder: ${e.message}`)) },
+           "Show in folder")), true);
+    } catch (e) {
+      showStatus("err", `Could not export: ${e.body?.error || e.message}`);
+    }
   }
 
   // ------------------------------------------------------------- CSV

@@ -79,7 +79,7 @@ a matching `tests/test_*.py` that runs standalone.
 
 ```
 pip install -r requirements.txt
-python -m unittest discover -s tests    # 809 tests, all passing
+python -m unittest discover -s tests    # 818 tests, all passing
 python tools/verify_gate.py             # SPEC §7 shipping gate (reads the master)
 python collection.py                    # health report, writes nothing
 ```
@@ -317,6 +317,19 @@ years, or the workbook's word such as NAS) — three ages of one name share ever
 the reviews builder and `_encounter_stub` now copy `age` / `age_label`. **Clear filters**
 (`clearFilters`, shown by `anyFilter()` and never while a bottle is open) resets the search,
 every tick, owned and scored, and leaves the order and the ranking alone.
+
+**Export ratings writes every review to one file** (28 Nov 2026): `POST /api/export/reviews`,
+behind **Export ratings** in the desktop table's toolbar. One row per review — the bottle (code,
+kind, distillery, name, age, type, region, proof, year, status, special note), the ten scores,
+total, medal, whether it counts, venue, the overall note and the category notes — built by
+`_reviews_export` in `app.py`, which is the join the journal does not hold: a card names its
+bottle by code and a bar pour by uid. The file is always **`Tasting reviews.csv`** (`EXPORT_NAME`)
+in the folder the rollup workbook is configured to live in — beside the collection workbook —
+written over each time, so there is one current copy and a place that can be named; the old
+**CSV** button is still "what is on screen" as a download. It is written to a temporary file and
+moved into place, answers 409 if the file is open in Excel, and
+`POST /api/export/reviews/reveal` opens the folder with it selected — taking no path from the
+page. Never give that file a name the collection workbook could be mistaken for.
 
 **Scores live under Compare, not in the collection's table** (22 Nov 2026). The Compare tab
 opens on **All scores** (`renderScores` / `paintScores` in `docs/compare.js`): one row for every

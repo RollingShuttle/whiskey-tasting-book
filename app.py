@@ -18,10 +18,13 @@ snapshot and never write to real OneDrive. See test_app.py.
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import math
 import os
+import subprocess
 import sys
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -145,6 +148,64 @@ def _encounter_alias(journal):
 # Fields of a card that the phone never shows but must hand back when it writes a revision.
 PUBLISHED_CARD_EXTRAS = ("session_id", "flight_pos", "tags", "blind", "pour_price", "pour_size_oz",
                          "barrel_id", "status", "rubric", "rubric_version")
+
+
+# The file "Export ratings" writes. One name, written over each time: there is one current copy,
+# beside the workbook, and never a pile of dated ones. It must never be a name the collection
+# workbook could be mistaken for.
+EXPORT_NAME = "Tasting reviews.csv"
+
+
+def _reviews_export(journal, catalog, rubric):
+    """Every review as one flat row a person, or another program, can read without the app: the
+    bottle it was of, the ten scores, the total and medal, and the notes written with it.
+
+    The journal names a bottle by its code alone, and a bar pour by an id; this is the join that
+    makes a card mean something outside the app. Returns (header, rows), oldest sitting first.
+    """
+    alias = _encounter_alias(journal)                        # uid -> X- code
+    pours = {e["encounter_uid"]: e for e in journal.encounters()}
+    retired = {r["code"]: (r.get("fields") or {}) for r in journal.retired()}
+    cats = rubric.categories
+    labels = {c.key: c.label for c in cats}
+
+    def years(parts):
+        age = parts.get("age")
+        if age is None or age == "":
+            return parts.get("age_label")
+        return f"{age:g}" if isinstance(age, (int, float)) else str(age)
+
+    header = (["date", "code", "kind", "distillery", "name", "age", "type", "region", "proof",
+               "release_year", "bottle_status", "special_note"]
+              + [f"{c.label} (/{c.max})" for c in cats]
+              + [f"total (/{rubric.max_total})", "medal", "counted_in_average", "card_status", "venue",
+                 "overall_note", "category_notes", "entered_from", "tasting_id"])
+    rows = []
+    for t in sorted(journal.tastings(), key=lambda r: (r.get("date") or "", r["tasting_id"])):
+        sid = t["spirit_id"]
+        if sid in pours:
+            e = pours[sid]
+            sp = dict(e, **_age_parts(e.get("age")))
+            code, kind, status, note = alias.get(sid, sid), "Bar pour", None, e.get("notes")
+        else:
+            held = catalog.get(sid)
+            sp = held or retired.get(sid) or {}
+            code = sid
+            kind = held.get("_sheet") if held else ("Retired" if sid in retired else None)
+            status = sp.get("status") or ("Finished" if sid in retired and not held else None)
+            note = sp.get("special_note") or sp.get("notes")
+        notes = dict(t.get("notes") or {})
+        overall = notes.pop("overall", None)
+        scores = t.get("scores") or {}
+        rows.append(
+            [t.get("date"), code, kind, sp.get("distillery"), sp.get("name"), years(sp), sp.get("type"),
+             sp.get("region"), sp.get("proof"), sp.get("release_year"), status, note]
+            + [scores.get(c.key) for c in cats]
+            + [t.get("total"), t.get("medal"),
+               "yes" if t.get("include_in_average", True) else "no", t.get("status"), t.get("venue"),
+               overall, " | ".join(f"{labels.get(k, k)}: {v}" for k, v in notes.items() if v),
+               t.get("entered_from"), t["tasting_id"]])
+    return header, rows
 
 
 def _group_tastings(journal):
@@ -933,6 +994,54 @@ def create_app(config_path="config.yaml", *, app_folder=None, snapshot_path=None
 
         return jsonify({"categories": rubric.as_config()["categories"],
                         "items": items, "axes": _axes(rubric, items)})
+
+    # -- export: every review as one spreadsheet file ------------------------
+    def _export_path():
+        """Beside the workbook, where its owner already looks for whiskey files — the folder the
+        rollup is configured to live in. A machine where that folder is not there (a fresh clone,
+        a demo) keeps the file with the app's own data instead."""
+        folder = rollup_path.parent
+        if not folder.is_dir():
+            folder = Path(cfg["paths"]["local_data"])
+            folder.mkdir(parents=True, exist_ok=True)
+        return folder / EXPORT_NAME
+
+    @app.post("/api/export/reviews")
+    def api_export_reviews():
+        """Write every review to one CSV and say where it went. Reads the journal and the
+        snapshot; never opens the master. The file is written beside its final name and moved
+        into place, so a half-written one is never what Excel finds."""
+        target = _export_path()
+        header, rows = _reviews_export(journal, catalog, rubric)
+        fd, tmp = tempfile.mkstemp(prefix=".export-", suffix=".tmp", dir=str(target.parent))
+        try:
+            # utf-8-sig: the mark at the front is what makes Excel read the accents and the
+            # Chinese in a note as what they are.
+            with os.fdopen(fd, "w", newline="", encoding="utf-8-sig") as fh:
+                out = csv.writer(fh)
+                out.writerow(header)
+                out.writerows(rows)
+            os.replace(tmp, target)
+        except PermissionError:
+            Path(tmp).unlink(missing_ok=True)
+            return jsonify({"ok": False, "error": (
+                f"{target.name} is open in another program — Excel, most likely. Close it there "
+                "and export again.")}), 409
+        except Exception:
+            Path(tmp).unlink(missing_ok=True)
+            raise
+        return jsonify({"ok": True, "path": str(target), "name": target.name, "count": len(rows)})
+
+    @app.post("/api/export/reviews/reveal")
+    def api_export_reveal():
+        """Open the folder with the exported file selected. It takes no path from the page: the
+        one file it will ever show is the one the export writes."""
+        target = _export_path()
+        if not target.exists():
+            return jsonify({"ok": False, "error": "Nothing has been exported yet."}), 404
+        if os.name == "nt":
+            subprocess.Popen(f'explorer /select,"{target}"')
+        return jsonify({"ok": True, "path": str(target)})
 
     # -- quick entry: the phone lane --------------------------------------
     @app.get("/api/quickentry")
