@@ -747,6 +747,10 @@ reads as a website someone bookmarked, and it breaks in specific ways in the bar
   beside the other orders (shelf order and the rest are unchanged) in the phone's list and table
   and in the desktop's Score list and collection table. It sorts as Excel does: capitals ignored,
   "10 Year" before "8 Year", blanks last.
+- **The desktop table opens a bottle and comes back** (28 Nov 2026). Any row of the collection
+  opens that bottle — its facts, its special note, its reviews — and Back returns to the table as
+  it was left: filters, order and place. Age is a default column beside the name, and Clear
+  filters takes every filter off at once.
 - **Compare opens on a table of every score.** One row per scored spirit — finished bottles and
   bar pours included, since this is the record of what was given — and across it the total, the
   medal, the flavor total (the whole card less the categories the rubric marks `flavour: false`),

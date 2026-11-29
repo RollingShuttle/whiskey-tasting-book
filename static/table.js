@@ -19,6 +19,9 @@ const TableView = (() => {
     chooser: false,
     picked: new Set(),               // tasting_ids ticked for removal, in tastings mode
     lens: null,                      // {id, keys, custom} — set once config is loaded
+    // Set while one bottle is opened from the collection: what the table was showing, to be put
+    // back exactly — {row, filters, sort, y, x}. See openSpirit / closeSpirit.
+    back: null,
   };
 
   // Collection sorts on the career score, ties broken on n, descending (SPEC.md §3.6).
@@ -70,6 +73,7 @@ const TableView = (() => {
   }
 
   async function setMode(mode) {
+    if (T.back) return closeSpirit(mode);      // leaving a bottle by a chip is still leaving it
     T.mode = mode;
     T.picked = new Set();
     await load();
@@ -159,7 +163,18 @@ const TableView = (() => {
     }
   }
 
+  /** Years, or the word the workbook has in their place: "NAS" is a maker saying nothing, which
+      is worth showing; a dash is the book saying nothing. */
+  const ageText = (row) => {
+    const years = fmt(row.age, "num");
+    return years !== null ? `${years} yr` : (row.age_label || null);
+  };
+
   function cell(row, col) {
+    if (col.key === "age") {
+      const shown = ageText(row);
+      return shown === null ? el("td", { class: "t-null" }, "—") : el("td", { class: "t-num" }, shown);
+    }
     const raw = col.key === lensKey() ? row.lens_score : row[col.key];
     const text = fmt(raw, col.type);
     if (col.type === "medal" && !lensIsEverything(T.lens.keys)) {
@@ -204,9 +219,19 @@ const TableView = (() => {
   function spiritCard(list) {
     if (T.mode !== "tastings") return null;
     const code = (T.filters.q || "").trim();
+    // A bottle since deleted from the workbook is in neither list; the row it was opened from
+    // still says what it was, and the way back must be there whatever is found.
     const sp = code && (state.spirits.find((s) => s.code === code)
-      || (state.encounters || []).find((s) => s.code === code));
+      || (state.encounters || []).find((s) => s.code === code)
+      || (T.back && T.back.row.code === code ? T.back.row : null));
     if (!sp || !list.every((r) => r.code === code)) return null;
+    const money = (v) => (v === null || v === undefined || v === "" ? null : `$${Number(v).toFixed(2)}`);
+    const size = sp.size_ml ? `${+sp.size_ml} ml`
+      : (sp.sizeoz || sp.size_oz) ? `${+(sp.sizeoz || sp.size_oz)} oz` : null;
+    const more = [sp.rarity, size, money(sp.paid) ? `paid ${money(sp.paid)}` : null,
+                  sp.abv ? `${sp.abv}% ABV` : null,
+                  sp.entry_proof ? `entry ${sp.entry_proof} proof` : null,
+                  sp.quantity && +sp.quantity > 1 ? `${+sp.quantity} in stock` : null].filter(Boolean);
     const facts = [sp.code, sp.type, sp.region, sp.age ? `${sp.age} yr` : sp.age_label,
                    sp.proof ? `${sp.proof} proof` : null,
                    sp.release_year ? `released ${Math.round(sp.release_year)}` : null,
@@ -219,9 +244,14 @@ const TableView = (() => {
         el("div", { class: "sheet-book-text" }, body)) : null;
     };
     return el("div", { class: "t-spirit", style: `border-left-color:${accentFor(sp.type)}` },
-      el("div", { class: "sheet-name" }, sp.name || sp.display_name,
-        sp.distillery ? el("span", { class: "sheet-dist" }, sp.distillery) : null),
+      el("div", { class: "t-spirit-head" },
+        el("div", { class: "sheet-name" }, sp.name || sp.display_name,
+          sp.distillery ? el("span", { class: "sheet-dist" }, sp.distillery) : null),
+        T.back ? el("button", { class: "ghost", type: "button", id: "t-back",
+                                title: "The table as you left it: same filters, same order, same place",
+                                onclick: () => closeSpirit() }, "← Back to the table") : null),
       el("div", { class: "sheet-meta" }, facts.join(" · ")),
+      more.length ? el("div", { class: "sheet-meta" }, more.join(" · ")) : null,
       note("Special note", sp.special_note || sp.notes),
       note("Comment", sp.comment));
   }
@@ -342,6 +372,13 @@ const TableView = (() => {
           el("option", { value: "all" }, "Scored + not scored"),
           el("option", { value: "scored" }, "Scored only"),
           el("option", { value: "unscored" }, "Not scored")),
+      // Everything off at once. Each filter can be taken off where it was put on; this is for
+      // when there are three of them and the question has changed. Not while a bottle is open —
+      // the code in the search box there is not a filter anyone set, and Back is the way out.
+      anyFilter() && !T.back
+        ? el("button", { type: "button", class: "ghost", id: "t-clear",
+                         title: "Take off every filter", onclick: clearFilters }, "Clear filters")
+        : null,
       // The one order that is not a column's. A second press puts back what was there; any
       // header pressed after it takes over, as it does from any other order.
       T.mode === "collection"
@@ -414,14 +451,58 @@ const TableView = (() => {
   /** Remove several at once. One confirmation for the lot, then one request each: the server
       removes each card for good, and doing them in a loop keeps that honest rather than
       inventing a bulk endpoint that would have to repeat the same guarantees. */
-  /** Jump to this spirit's reviews, filtered to it. */
-  async function showReviewsOf(row) {
-    T.filters.q = row.code;
-    await setMode("tastings");
-    showStatus("ok", el("span", {},
-      `Showing the reviews of ${row.display_name}. `,
-      el("button", { class: "link", type: "button",
-                     onclick: () => { T.filters.q = ""; render(); } }, "Show every review")));
+  /** Open one bottle from the collection: its details, and under them its reviews.
+
+      The table as it stood is kept — the filters, the order, how far down it was scrolled — and
+      Back puts every bit of it back. Opening a bottle used to overwrite the search box with its
+      code and leave the way back to be rebuilt by hand; and a bottle with no review could not be
+      opened at all, which is most of an unscored shelf. */
+  async function openSpirit(row) {
+    const f = T.filters;
+    const scroller = document.querySelector("#table-view .t-scroll");
+    T.back = {
+      row,
+      filters: { ...f, type: [...f.type], region: [...f.region], rarity: [...f.rarity],
+                 status: [...f.status], source: [...f.source] },
+      sort: { ...T.sort.collection },
+      y: window.scrollY, x: scroller ? scroller.scrollLeft : 0,
+    };
+    focus(row.code);
+    hideStatus();
+    await load();
+    render();
+    window.scrollTo(0, 0);
+  }
+
+  /** Back out of a bottle, to the table exactly as it was left. `mode` is "collection" for Back
+      itself; a press on Every review leaves the bottle too, and keeps the same filters. */
+  async function closeSpirit(mode = "collection") {
+    const back = T.back;
+    T.back = null;
+    T.filters = back.filters;
+    T.sort.collection = back.sort;
+    T.picked = new Set();
+    T.openFacet = null;
+    T.mode = mode;
+    await load();
+    render();
+    if (mode !== "collection") return;
+    window.scrollTo(0, back.y);
+    const scroller = document.querySelector("#table-view .t-scroll");
+    if (scroller) scroller.scrollLeft = back.x;
+  }
+
+  /** Whether anything is narrowing the list — what Clear filters would take off. */
+  function anyFilter() {
+    const f = T.filters;
+    return !!f.q.trim() || FACETS.some((k) => f[k].length) || f.scored !== "all"
+      || (T.mode === "collection" && f.owned !== "all");
+  }
+  function clearFilters() {
+    T.filters = { q: "", type: [], region: [], rarity: [], status: [], source: [],
+                  owned: "all", scored: "all" };
+    T.openFacet = null;
+    render();
   }
 
   async function removePicked(list) {
@@ -602,14 +683,13 @@ const TableView = (() => {
     }
 
     const body = el("tbody", {}, ...list.map((r) => {
-      // A spirit with reviews opens them. Standing on the Collection looking at a score, the
-      // reviews behind it are the obvious next question, and "switch to the other mode and filter
-      // it yourself" is not an answer anyone finds.
-      const openable = T.mode === "collection" && (r.n || 0) > 0;
+      // Every bottle opens: its details, and its reviews if it has any. Standing on the
+      // Collection, "what is this one" is the next question whether or not it has been scored.
+      const openable = T.mode === "collection";
       const tr = el("tr", {
         class: T.picked.has(r.tasting_id) ? "picked" : (openable ? "openable" : ""),
-        title: openable ? `Show the ${r.n} review${r.n === 1 ? "" : "s"} of this` : null,
-        onclick: openable ? () => showReviewsOf(r) : null,
+        title: openable ? "Open this one: its details and its reviews" : null,
+        onclick: openable ? () => openSpirit(r) : null,
       }, ...shown.map((c) => cell(r, c)));
       if (actions) {
         tr.prepend(el("td", { class: "t-actions" },
@@ -637,7 +717,8 @@ const TableView = (() => {
 
     if (!list.length) {
       body.append(el("tr", {}, el("td", { class: "t-null",
-        colspan: String(shown.length + (actions ? 2 : 0)) }, "Nothing matches those filters.")));
+        colspan: String(shown.length + (actions ? 2 : 0)) },
+        T.back ? "Not scored yet." : "Nothing matches those filters.")));
     }
     return el("div", { class: "t-scroll" }, el("table", { class: "t-table" },
       el("thead", {}, head), body));
@@ -662,7 +743,8 @@ const TableView = (() => {
     const shown = cols().filter((c) => isVisible(c.key));
     const lines = [shown.map((c) => csvCell(c.label)).join(",")];
     for (const r of list) {
-      lines.push(shown.map((c) => csvCell(c.key === lensKey() ? r.lens_score : r[c.key]))
+      lines.push(shown.map((c) => csvCell(c.key === lensKey() ? r.lens_score
+                                          : c.key === "age" ? (r.age ?? r.age_label) : r[c.key]))
                       .join(","));
     }
     const stamp = new Date().toISOString().slice(0, 10);
@@ -682,12 +764,21 @@ const TableView = (() => {
   /** Point the next open() at one spirit's sittings. The score picker sends a finished bottle
       here: it has no card to open, but it has a record, and this is where the record is read,
       corrected or removed. State only — showView() does the opening, once. */
-  function focusTastings(code) {
+  /** Show one spirit's reviews and nothing else. */
+  function focus(code) {
     T.mode = "tastings";
     T.picked = new Set();
     T.filters = { ...T.filters, q: code, owned: "all", scored: "all",
                   type: [], region: [], rarity: [], status: [], source: [] };
     T.openFacet = null;
+  }
+
+  /** The way in from another view — the Score list, the Compare table. It is not a step out of
+      the collection, so there is nothing to go back to: a bottle left open is closed first, with
+      the filters it was holding put back before these replace them. */
+  function focusTastings(code) {
+    if (T.back) { T.filters = T.back.filters; T.sort.collection = T.back.sort; T.back = null; }
+    focus(code);
   }
 
   return { open, invalidate, focusTastings };

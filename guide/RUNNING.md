@@ -113,7 +113,7 @@ changed something in Excel, or when you want the phone to see new bottles.
 |---|---|
 | **Score** | The judging sheet. Pick a spirit, score the ten categories, submit. A name you hold more than once — two bottles of one whiskey, three years of one release — is a single row that says how many; click it and it opens out into each one, told apart by its type, special note, year and status. Bottles and samples of the same thing are kept as separate rows. The drop-down beside the chips puts the list in **Shelf order** (each sheet as the workbook has it, one after another) or **Book order** (the workbook's own sort — distillery, type, name, year, size — across bottles, minis and samples together). |
 | **New flight** | Several pours in one sitting, with a switcher along the top. Blind mode hides each bottle until its card is submitted. |
-| **Table** | Every spirit or every tasting, sortable and filterable. This is the "easy sorting" the whole project was for. The filters each take several ticks — Type: Bourbon and Rye, Status: Opened — and combine; **Not scored** is in the scored drop-down. **Rank by** at the top chooses what the score column counts: **Everything** (the whole card, out of 100) or **Flavor only** (the card without Aesthetics and Value, out of 90); **Custom** takes any other mix of categories. **Book order** puts the collection in the workbook's own sort; press it again, or any column heading, to leave it. |
+| **Table** | Every spirit or every tasting, sortable and filterable. This is the "easy sorting" the whole project was for. The filters each take several ticks — Type: Bourbon and Rye, Status: Opened — and combine; **Not scored** is in the scored drop-down. **Clear filters** appears as soon as anything is filtered and takes all of it off at once. **Age** stands right after the name. **Rank by** at the top chooses what the score column counts: **Everything** (the whole card, out of 100) or **Flavor only** (the card without Aesthetics and Value, out of 90); **Custom** takes any other mix of categories. **Book order** puts the collection in the workbook's own sort; press it again, or any column heading, to leave it. |
 | **Compare** | Opens on **All scores**: every spirit you have scored, one row each, with the total, the medal, the flavor total and every category across. Click a column to sort by it, again to turn it round; click a row for its sittings. **Side by side** is the other view: several things side by side — up to twelve, and a flight brings however many pours it had. Choosing a flight also lets you rename or delete it. |
 | **Analysis** | Score against age, price, proof; by type and region; and whether your own scoring is drifting over time. |
 
@@ -140,8 +140,11 @@ have ever scored, one row per review, sortable and filterable like the rest of t
   The tick box in the header selects everything *currently shown*, so filter first and it takes
   only those. You are asked once, and told which reviews are about to go.
 
-Open a spirit's reviews from the Table, the Compare table or the Score list and a card above
-them says whose they are — distillery, name, the facts, and the workbook's **special note**.
+Click any bottle in the Table's Collection — scored or not — and it opens: a card with the
+distillery, name, the facts (age, proof, year, rarity, size, what you paid) and the workbook's
+**special note**, with its reviews underneath. **← Back to the table** returns you to exactly
+where you were: the same filters, the same order, the same place in the list. The Compare table
+and the Score list open a spirit's reviews under the same card.
 
 **On the phone:** open the bottle from Collection or Table. Its page shows the special note the
 workbook holds for it. Its sittings are listed at the bottom

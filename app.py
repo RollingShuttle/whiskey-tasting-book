@@ -70,12 +70,14 @@ COLLECTION_COLUMNS = [
     {"key": "career_score",     "label": "Score",    "type": "score1", "default": True},
     {"key": "medal",            "label": "Medal",    "type": "medal", "default": True},
     {"key": "display_name",     "label": "Name",     "type": "name",  "default": True},
+    # Beside the name, because the name alone does not say which: a house's 15, 20 and 23 year
+    # share every other word. The cell shows the years, or the word the workbook has instead.
+    {"key": "age",              "label": "Age",      "type": "num",   "default": True},
     {"key": "type",             "label": "Type",     "type": "text",  "default": True},
     {"key": "region",           "label": "Region",   "type": "text",  "default": True},
     {"key": "rarity",           "label": "Rarity",   "type": "text",  "default": False},
     {"key": "status",           "label": "Status",   "type": "text",  "default": False},
     {"key": "source",           "label": "Source",   "type": "text",  "default": False},
-    {"key": "age",              "label": "Age",      "type": "num",   "default": False},
     {"key": "proof",            "label": "Proof",    "type": "num",   "default": True},
     {"key": "release_year",     "label": "Year",     "type": "int",   "default": True},
     {"key": "abv",              "label": "ABV",      "type": "num",   "default": False},
@@ -98,6 +100,9 @@ TASTING_COLUMNS = [
     {"key": "total",            "label": "Score",    "type": "score", "default": True},
     {"key": "medal",            "label": "Medal",    "type": "medal", "default": True},
     {"key": "display_name",     "label": "Name",     "type": "name",  "default": True},
+    # Beside the name, because the name alone does not say which: a house's 15, 20 and 23 year
+    # share every other word. The cell shows the years, or the word the workbook has instead.
+    {"key": "age",              "label": "Age",      "type": "num",   "default": True},
     {"key": "type",             "label": "Type",     "type": "text",  "default": True},
     {"key": "region",           "label": "Region",   "type": "text",  "default": False},
     {"key": "source",           "label": "Source",   "type": "text",  "default": False},
@@ -266,7 +271,8 @@ def _encounter_stub(journal, code):
     for e in journal.encounters():
         if e.get("code") == code:
             name = " ".join(p for p in (e.get("distillery"), e.get("name")) if p).strip()
-            return {"display_name": name or e.get("name"), "type": e.get("type")}
+            return {"display_name": name or e.get("name"), "type": e.get("type"),
+                    **_age_parts(e.get("age"))}
     return None
 
 
@@ -867,6 +873,7 @@ def create_app(config_path="config.yaml", *, app_folder=None, snapshot_path=None
                 "tasting_id": t["tasting_id"], "date": t.get("date"), "code": code,
                 "scores": t.get("scores") or {},        # so a lens can re-total one sitting
                 "display_name": sp.get("display_name") or code,
+                "age": sp.get("age"), "age_label": sp.get("age_label"),
                 "type": sp.get("type"), "region": sp.get("region"),
                 "source": sp.get("_sheet"),
                 "proof": sp.get("proof"), "release_year": sp.get("release_year"),

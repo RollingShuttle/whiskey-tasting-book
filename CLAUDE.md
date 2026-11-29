@@ -79,7 +79,7 @@ a matching `tests/test_*.py` that runs standalone.
 
 ```
 pip install -r requirements.txt
-python -m unittest discover -s tests    # 796 tests, all passing
+python -m unittest discover -s tests    # 809 tests, all passing
 python tools/verify_gate.py             # SPEC §7 shipping gate (reads the master)
 python collection.py                    # health report, writes nothing
 ```
@@ -302,6 +302,21 @@ tables on both sides stay one row per bottle.
 (`facetMenu`, a `<details>` kept open across the redraw by `T.openFacet`). Scored is
 all / scored / not scored. A facet is applied only to a list that offers it — a status ticked on
 the collection used to go on filtering "Every review" unseen.
+
+**The desktop table opens a bottle and comes back** (28 Nov 2026). Every row of the Collection
+opens — scored or not; it used to be only the scored ones, and opening wrote the bottle's code
+over the search box. `openSpirit(row)` in `static/table.js` keeps `T.back = {row, filters, sort,
+y, x}` and then shows that bottle's reviews under its card (`spiritCard`, which now also carries
+rarity, size, price paid, ABV and entry proof); **← Back to the table** on the card is
+`closeSpirit()`, which puts the filters, the order and the scroll position back. A mode chip
+pressed while a bottle is open leaves it the same way (`setMode` → `closeSpirit(mode)`), and the
+way in from another view (`focusTastings`) drops a saved table rather than stranding it. The card
+falls back to `T.back.row` for a bottle since deleted from the workbook, so the way back is
+always there. **Age** is a default column right after the name in both lists (`ageText`: the
+years, or the workbook's word such as NAS) — three ages of one name share every other word — and
+the reviews builder and `_encounter_stub` now copy `age` / `age_label`. **Clear filters**
+(`clearFilters`, shown by `anyFilter()` and never while a bottle is open) resets the search,
+every tick, owned and scored, and leaves the order and the ranking alone.
 
 **Scores live under Compare, not in the collection's table** (22 Nov 2026). The Compare tab
 opens on **All scores** (`renderScores` / `paintScores` in `docs/compare.js`): one row for every

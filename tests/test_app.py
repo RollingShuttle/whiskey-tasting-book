@@ -1720,12 +1720,13 @@ class TestTheReviewControlsAreOnScreen(unittest.TestCase):
             shown = [c["key"] for c in columns if c["default"]]
             self.assertLess(shown.index(key), 3, "the score is buried again: %s" % shown)
 
-    def test_a_scored_collection_row_opens_its_reviews(self):
-        """Otherwise finding the review behind a score means knowing to switch mode and filter."""
+    def test_a_collection_row_opens_the_bottle_scored_or_not(self):
+        """Otherwise finding the review behind a score means knowing to switch mode and filter —
+        and a bottle with no review yet, which is most of an unscored shelf, could not be opened."""
         src = self.source()
-        self.assertIn("function showReviewsOf(", src)
-        self.assertIn("(r.n || 0) > 0", src)
-        self.assertIn('setMode("tastings")', src)
+        self.assertIn('const openable = T.mode === "collection";', src)
+        self.assertIn("onclick: openable ? () => openSpirit(r) : null,", src)
+        self.assertNotIn("function showReviewsOf(", src)
 
 
 class TestSearchIsCaseInsensitiveEverywhere(unittest.TestCase):
@@ -2100,7 +2101,7 @@ class TestTheTablesFiltersTakeSeveralValues(unittest.TestCase):
 
     def test_opening_one_spirits_sittings_clears_every_tick(self):
         src = self.source()
-        focus = src[src.index("function focusTastings("):]
+        focus = src[src.index("function focus(code) {"):]
         self.assertIn("type: [], region: [], rarity: [], status: [], source: []", focus)
         self.assertIn('scored: "all"', focus)
 
@@ -2398,6 +2399,112 @@ class TestBookOrderOnTheDesktop(unittest.TestCase):
             client.tearDown()
         for key in ("distillery", "type", "name", "release_year", "size_oz", "code"):
             self.assertIn(key, row)
+
+class TestTheTableShowsAge(AppCase):
+    """A house's 15, 20 and 23 year share every other word of their name. Age stands beside the
+    name, in the collection and in the list of reviews."""
+
+    def test_age_is_shown_by_default_right_after_the_name(self):
+        for path in ("/api/table/collection", "/api/table/tastings"):
+            cols = self.c.get(path).get_json()["columns"]
+            keys = [c["key"] for c in cols]
+            self.assertEqual(keys[keys.index("display_name") + 1], "age", path)
+            self.assertTrue(next(c for c in cols if c["key"] == "age")["default"], path)
+            self.assertEqual(keys.count("age"), 1, path)
+
+    def test_a_review_row_carries_its_bottles_age(self):
+        """Declared is not enough: a column the row builder does not copy is a dash for ever."""
+        self._post({"spirit_id": "S-1", "scores": dict(EXAMPLE_CARD)})
+        self._post({"spirit_id": "B-18", "scores": dict(EXAMPLE_CARD)})
+        rows = {r["code"]: r for r in self.c.get("/api/table/tastings").get_json()["rows"]}
+        self.assertEqual(rows["S-1"]["age"], 8.0)
+        self.assertEqual((rows["B-18"]["age"], rows["B-18"]["age_label"]), (None, "NAS"))
+
+    def test_a_bar_pours_age_is_split_the_same_way(self):
+        j = store_mod.Journal(self.tmp / "journal", rubric_mod.load_rubric()).ensure()
+        for name, age in (("Twelve", 12), ("No Statement", "NAS")):
+            enc = j.write_encounter(name=name, age=age, entered_from="phone")
+            j.write_tasting(spirit_id=enc["encounter_uid"], scores=dict(EXAMPLE_CARD), entered_from="phone")
+        rows = {r["display_name"]: r for r in self.c.get("/api/table/tastings").get_json()["rows"]}
+        self.assertEqual(rows["Twelve"]["age"], 12)
+        self.assertEqual((rows["No Statement"]["age"], rows["No Statement"]["age_label"]), (None, "NAS"))
+
+    def test_the_cell_says_years_or_the_workbooks_word(self):
+        src = (ROOT / "static" / "table.js").read_text(encoding="utf-8")
+        self.assertIn('return years !== null ? `${years} yr` : (row.age_label || null);', src)
+        self.assertIn('if (col.key === "age") {', src)
+        self.assertIn('c.key === "age" ? (r.age ?? r.age_label) : r[c.key]', src, "and the CSV carries it too")
+
+
+class TestOpeningABottleAndComingBack(unittest.TestCase):
+    """Click a bottle in the collection: its details, its reviews under them — and Back puts the
+    table back exactly: the filters, the order, the place. Opening one used to write its code
+    over the search box and leave the way back to be rebuilt by hand."""
+
+    def setUp(self):
+        self.src = (ROOT / "static" / "table.js").read_text(encoding="utf-8")
+
+    def fn(self, start):
+        block = self.src[self.src.index(start):]
+        return block[:block.index("\n  }\n") + 5]
+
+    def test_opening_keeps_a_copy_of_what_the_table_was_showing(self):
+        opened = self.fn("async function openSpirit(row) {")
+        for kept in ("filters: { ...f, type: [...f.type], region: [...f.region], rarity: [...f.rarity],",
+                     "sort: { ...T.sort.collection },", "y: window.scrollY"):
+            self.assertIn(kept, opened)
+        self.assertLess(opened.index("T.back = {"), opened.index("focus(row.code);"),
+                        "the copy is taken before the filters are replaced")
+
+    def test_back_puts_the_filters_the_order_and_the_place_back(self):
+        closed = self.fn('async function closeSpirit(mode = "collection") {')
+        for restored in ("T.filters = back.filters;", "T.sort.collection = back.sort;",
+                         "window.scrollTo(0, back.y);", "T.back = null;"):
+            self.assertIn(restored, closed)
+
+    def test_the_way_back_is_on_the_bottles_card(self):
+        card = self.fn("function spiritCard(list) {")
+        self.assertIn('onclick: () => closeSpirit() }, "← Back to the table")', card)
+        self.assertIn("(T.back && T.back.row.code === code ? T.back.row : null)", card,
+                      "even for a bottle since deleted from the workbook")
+
+    def test_leaving_by_a_chip_is_still_leaving_with_the_filters_intact(self):
+        self.assertIn("if (T.back) return closeSpirit(mode);", self.fn("async function setMode(mode) {"))
+
+    def test_the_way_in_from_another_view_does_not_strand_a_saved_table(self):
+        focus = self.fn("function focusTastings(code) {")
+        self.assertIn("if (T.back) { T.filters = T.back.filters; T.sort.collection = T.back.sort; T.back = null; }",
+                      focus)
+
+    def test_a_bottle_with_no_review_says_so_rather_than_nothing_matches(self):
+        self.assertIn('T.back ? "Not scored yet." : "Nothing matches those filters."', self.src)
+
+    def test_the_card_shows_more_of_what_the_book_knows(self):
+        card = self.fn("function spiritCard(list) {")
+        for fact in ("sp.rarity", "paid ${money(sp.paid)}", "% ABV", "entry ${sp.entry_proof} proof"):
+            self.assertIn(fact, card)
+
+
+class TestClearFilters(unittest.TestCase):
+    """One button takes every filter off: the search, every tick, owned and scored."""
+
+    def setUp(self):
+        self.src = (ROOT / "static" / "table.js").read_text(encoding="utf-8")
+
+    def test_it_resets_every_filter_and_nothing_else(self):
+        block = self.src[self.src.index("function clearFilters() {"):]
+        block = block[:block.index("\n  }\n")]
+        self.assertIn('T.filters = { q: "", type: [], region: [], rarity: [], status: [], source: [],', block)
+        self.assertIn('owned: "all", scored: "all" };', block)
+        self.assertNotIn("T.sort", block, "the order is not a filter")
+        self.assertNotIn("T.lens", block)
+
+    def test_it_is_offered_only_when_something_is_filtered_and_no_bottle_is_open(self):
+        self.assertIn("anyFilter() && !T.back", self.src)
+        any_filter = self.src[self.src.index("function anyFilter() {"):]
+        any_filter = any_filter[:any_filter.index("\n  }\n")]
+        for part in ("f.q.trim()", "FACETS.some((k) => f[k].length)", 'f.scored !== "all"', 'f.owned !== "all"'):
+            self.assertIn(part, any_filter)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

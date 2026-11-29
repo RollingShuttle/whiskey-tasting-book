@@ -682,7 +682,9 @@ input:disabled, textarea:disabled { color: var(--text); opacity: .8; cursor: def
 .ghost.danger { color: #C97A6A; border-color: color-mix(in srgb, #C97A6A 45%, transparent); }
 .ghost.danger:hover { background: color-mix(in srgb, #C97A6A 14%, transparent); }
 
-/* Whose reviews these are, above the table, when they are all one spirit's. */
+/* Whose reviews these are, above the table, when they are all one spirit's. The head holds the
+   name and, when the bottle was opened from the collection, the way back to it. */
+.t-spirit-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; }
 .t-spirit {
   margin: 12px 0 6px; padding: 12px 14px; border-radius: var(--radius);
   background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--muted);
