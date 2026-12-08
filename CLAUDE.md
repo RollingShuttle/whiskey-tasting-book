@@ -79,7 +79,7 @@ a matching `tests/test_*.py` that runs standalone.
 
 ```
 pip install -r requirements.txt
-python -m unittest discover -s tests    # 831 tests, all passing
+python -m unittest discover -s tests    # 834 tests, all passing
 python tools/verify_gate.py             # SPEC §7 shipping gate (reads the master)
 python collection.py                    # health report, writes nothing
 ```
@@ -266,11 +266,15 @@ is in without this list being remembered. `isWhiskey` / `allWhiskey` / `toggleWh
 **word for word** in `docs/store.js` (run in V8) and `static/app.js`, and a test compares them.
 It is not a filter of its own: pressing it writes the family's types into `filters.type`, so
 `Store.passes` and every saved filter are unchanged, the types light with it, and any one can be
-taken back off. On the phone it is the dashed `chip master` at the head of the Type group, and
-while every whiskey type is ticked the row of what is in force shows one **Whiskey ×** chip in
-their place (`activeFilters`), counted as one. On the desktop it is the first tick in the Type
-facet — half-set while only some are ticked — and the facet's button then reads "Type: Whiskey".
-It is offered only when it stands for more than one type on the shelf.
+taken back off. **It is drawn as a master type** (the owner's correction, the same day): its own
+types hang under it, set in on a rule that turns brass while all are ticked, and the types that
+are not whiskey stand below the block — so what "Whiskey" takes in is on the screen before it is
+pressed. On the phone that is the dashed `chip master` on its own row, then `.fopts.fsub`, then
+the rest (`choices(g)` in `paintFilters`); while every whiskey type is ticked the row of what is
+in force shows one **Whiskey ×** chip in their place (`activeFilters`), counted as one. On the
+desktop it is the first tick in the Type facet, `.t-sub` under it — half-set while only some are
+ticked — and the facet's button then reads "Type: Whiskey". It is offered only when it stands
+for more than one type on the shelf; a group with no master is the one row of choices it was.
 
 **A review can be moved to another bottle** (26 Nov 2026) — the card was scored against the
 wrong one, typically the unopened bottle of a pair. A move is revision n+1 of the same card

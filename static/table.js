@@ -345,18 +345,22 @@ const TableView = (() => {
         : null;
       if (whiskeyBox) whiskeyBox.indeterminate = !whiskey && family.some((t) => picked.includes(t));
       const shown = whiskey ? ["Whiskey", ...picked.filter((v) => !isWhiskey(v))] : picked;
+      const choice = (v) => el("label", { class: "t-choice" },
+        el("input", { type: "checkbox", checked: picked.includes(v),
+          onchange: (e) => {
+            f[key] = e.target.checked ? [...f[key], v] : f[key].filter((x) => x !== v);
+            keepPlace();
+          } }), v);
+      // A master type is drawn as one: its own types under it, set in on a rule, and the types
+      // that are not whiskey below the block — so what the tick stands for can be read off.
       const menu = el("div", { class: "t-facet-menu" },
-        whiskeyBox ? el("label", { class: "t-choice t-master" }, whiskeyBox,
-                        `Whiskey`, el("span", { class: "t-master-n" }, `all ${family.length}`)) : null,
-        ...values.map((v) => el("label", { class: "t-choice" },
-          el("input", { type: "checkbox", checked: picked.includes(v),
-            onchange: (e) => {
-              f[key] = e.target.checked ? [...f[key], v] : f[key].filter((x) => x !== v);
-              const at = menu.scrollTop;
-              render();
-              const again = document.querySelector(".t-facet[open] .t-facet-menu");
-              if (again) again.scrollTop = at;
-            } }), v)),
+        ...(whiskeyBox
+          ? [el("label", { class: "t-choice t-master" }, whiskeyBox,
+               "Whiskey", el("span", { class: "t-master-n" }, `all ${family.length}`)),
+             el("div", { class: `t-sub${whiskey ? " on" : ""}`, role: "group", "aria-label": "The whiskey types" },
+               ...family.map(choice)),
+             ...values.filter((v) => !isWhiskey(v)).map(choice)]
+          : values.map(choice)),
         picked.length
           ? el("button", { type: "button", class: "ghost", onclick: () => { f[key] = []; render(); } }, "Clear")
           : null);

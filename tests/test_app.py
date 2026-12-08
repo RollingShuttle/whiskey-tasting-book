@@ -2625,6 +2625,19 @@ class TestWhiskeyInTheDesktopsTypeFilter(unittest.TestCase):
         self.assertIn("whiskeyBox.indeterminate = !whiskey && family.some((t) => picked.includes(t));",
                       self.table, "half-set while only some of them are ticked")
 
+    def test_its_types_hang_under_it_and_the_others_follow(self):
+        """A master type is drawn as one: what the tick stands for can be read off the menu."""
+        menu = self.table[self.table.index('const menu = el("div", { class: "t-facet-menu" },'):]
+        menu = menu[:menu.index("picked.length")]
+        master = menu.index('el("label", { class: "t-choice t-master" }, whiskeyBox,')
+        sub = menu.index("...family.map(choice)),")
+        rest = menu.index("...values.filter((v) => !isWhiskey(v)).map(choice)]")
+        self.assertLess(master, sub)
+        self.assertLess(sub, rest)
+        self.assertIn(": values.map(choice)),", menu, "a list with no family is the plain list it was")
+        css = (ROOT / "static" / "style.css").read_text(encoding="utf-8")
+        self.assertIn(".t-facet-menu .t-sub {", css)
+
     def test_the_button_says_whiskey_rather_than_a_count(self):
         self.assertIn('const shown = whiskey ? ["Whiskey", ...picked.filter((v) => !isWhiskey(v))] : picked;',
                       self.table)

@@ -428,8 +428,14 @@ body.view-analysis #main { max-width: 1960px; }
 }
 .t-facet-menu .t-choice { color: var(--text); white-space: nowrap; cursor: pointer; }
 .t-facet-menu .ghost { align-self: flex-start; margin-top: 2px; }
-/* "Whiskey", above the types it stands for. */
-.t-facet-menu .t-master { padding-bottom: 6px; margin-bottom: 2px; border-bottom: 1px solid var(--line); }
+/* "Whiskey", a master type: the types it stands for hang under it, set in on a rule, and the
+   rest of the list follows below the block. */
+.t-facet-menu .t-master { font-weight: 600; }
+.t-facet-menu .t-sub {
+  display: flex; flex-direction: column; gap: 7px;
+  margin: 0 0 5px 6px; padding-left: 12px; border-left: 2px solid var(--line);
+}
+.t-facet-menu .t-sub.on { border-left-color: var(--brass); }
 .t-master-n { margin-left: 6px; color: var(--muted); font-size: 12px; }
 
 .t-chooser {

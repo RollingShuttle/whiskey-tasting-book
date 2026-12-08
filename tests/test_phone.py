@@ -1659,9 +1659,27 @@ class TestTheTypeFilterOffersWhiskey(unittest.TestCase):
         paint = self.fn("function paintFilters()")
         self.assertIn('if (g.key !== "type" || family.length < 2) return null;', paint,
                       "only among the types, and only when it stands for more than one")
-        self.assertIn("whiskeyChip(g), ...g.options.map(", paint)
+        self.assertIn("const master = whiskeyChip(g);", paint)
         self.assertIn("onclick: toggleWhiskey,", paint)
         self.assertIn(".chip.master { border-style: dashed; }", self.css)
+
+    def test_its_types_hang_under_it_and_the_others_stand_apart(self):
+        """A master type is drawn as one, so what "Whiskey" takes in can be read off the screen."""
+        paint = self.fn("function paintFilters()")
+        self.assertIn("const family = g.options.filter(([value]) => Store.isWhiskey(value));", paint)
+        self.assertIn("const others = g.options.filter(([value]) => !Store.isWhiskey(value));", paint)
+        master = paint.index('el("div", { class: "fopts" }, master),')
+        sub = paint.index('class: `fopts fsub${master.classList.contains("active") ? " on" : ""}`')
+        rest = paint.index("...others.map((o) => choice(g, o))")
+        self.assertLess(master, sub)
+        self.assertLess(sub, rest)
+        self.assertIn(".fsub { margin: 8px 0 12px 10px; padding-left: 12px; border-left: 2px solid var(--line); }",
+                      self.css)
+
+    def test_a_group_with_no_master_is_one_row_of_choices_as_before(self):
+        paint = self.fn("function paintFilters()")
+        self.assertIn('if (!master) return [el("div", { class: "fopts" }, ...g.options.map((o) => choice(g, o)))];',
+                      paint)
 
     def test_the_press_goes_through_the_stores_rule(self):
         toggle = self.fn("function toggleWhiskey()")

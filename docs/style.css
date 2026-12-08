@@ -170,6 +170,10 @@ body.keyboard .tabs { display: none; }
 .chip.master { border-style: dashed; }
 .chip.master.active { border-style: solid; }
 .chip.master .n { margin-left: 6px; font-size: 0.82em; opacity: 0.7; }
+/* Its types hang under it: set in from the edge on a rule, so they read as belonging to
+   "Whiskey" and the types below the block as not. The rule turns brass while all of them are on. */
+.fsub { margin: 8px 0 12px 10px; padding-left: 12px; border-left: 2px solid var(--line); }
+.fsub.on { border-left-color: var(--brass); }
 .fnote { color: var(--muted); font-size: 0.72rem; margin-top: 12px; }
 
 .rows { list-style: none; margin: 0; padding: 0; }

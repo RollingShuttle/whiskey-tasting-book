@@ -350,9 +350,11 @@ function paintFilters() {
   panel.hidden = !app.filterOpen;
   if (!app.filterOpen) { panel.replaceChildren(); return; }
   const isOn = (g, value) => (g.one ? app.filters[g.key] === value : app.filters[g.key].includes(value));
-  // The Type group opens with "Whiskey": one press for every whiskey type on the shelf. The
-  // types themselves light with it, so what it took in can be seen, and any one of them can
-  // still be taken back off. It is offered only when it stands for more than one type.
+  // The Type group opens with "Whiskey": one press for every whiskey type on the shelf. It is a
+  // master type, and is drawn as one — its own types hang under it, set in on a rule, and the
+  // types that are not whiskey stand below that, apart. So what "Whiskey" means is on the screen
+  // before it is pressed. The types light with it, and any one of them can still be taken back
+  // off. It is offered only when it stands for more than one type.
   const whiskeyChip = (g) => {
     const offered = g.options.map(([value]) => value);
     const family = offered.filter(Store.isWhiskey);
@@ -363,13 +365,26 @@ function paintFilters() {
       "aria-label": `Whiskey: all ${family.length} whiskey types`, onclick: toggleWhiskey,
     }, "Whiskey", el("span", { class: "n", "aria-hidden": "true" }, String(family.length)));
   };
+  const choice = (g, [value, label]) => el("button", {
+    type: "button", class: `chip${isOn(g, value) ? " active" : ""}`,
+    "aria-pressed": String(isOn(g, value)), onclick: () => toggleFilter(g.key, value),
+  }, label);
+  const choices = (g) => {
+    const master = whiskeyChip(g);
+    if (!master) return [el("div", { class: "fopts" }, ...g.options.map((o) => choice(g, o)))];
+    const family = g.options.filter(([value]) => Store.isWhiskey(value));
+    const others = g.options.filter(([value]) => !Store.isWhiskey(value));
+    return [
+      el("div", { class: "fopts" }, master),
+      el("div", { class: `fopts fsub${master.classList.contains("active") ? " on" : ""}`,
+                  role: "group", "aria-label": "The whiskey types" },
+        ...family.map((o) => choice(g, o))),
+      others.length ? el("div", { class: "fopts" }, ...others.map((o) => choice(g, o))) : null,
+    ];
+  };
   fill(panel,
     ...filterGroups().map((g) => el("div", { class: "fgroup" },
-      el("div", { class: "flabel" }, g.label),
-      el("div", { class: "fopts" }, whiskeyChip(g), ...g.options.map(([value, label]) => el("button", {
-        type: "button", class: `chip${isOn(g, value) ? " active" : ""}`,
-        "aria-pressed": String(isOn(g, value)), onclick: () => toggleFilter(g.key, value),
-      }, label))))),
+      el("div", { class: "flabel" }, g.label), ...choices(g))),
     el("div", { class: "fnote" },
       "Within a group, any of your choices will do. Across groups, all of them must hold."),
     el("div", { class: "actions" },
