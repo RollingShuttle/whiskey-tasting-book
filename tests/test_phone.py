@@ -1468,7 +1468,7 @@ class TestTheCollectionsFiltersCombine(unittest.TestCase):
 
     def test_what_is_in_force_is_on_the_row_and_comes_off_with_a_tap(self):
         paint = self.fn("function paintFilters(")
-        self.assertIn("onclick: () => toggleFilter(a.key, a.value)", paint)
+        self.assertIn("onclick: () => (a.whiskey ? toggleWhiskey() : toggleFilter(a.key, a.value))", paint)
         self.assertIn("`Filters · ${active.length}`", paint)
         self.assertIn('onclick: () => set({}) }, "Clear")', paint)
         active = self.fn("function activeFilters(")
@@ -1642,6 +1642,38 @@ class TestABottleIsNamedInFull(unittest.TestCase):
         self.assertIn('["Comment", String(s.comment ?? "").trim()]', detail)
         self.assertIn(".filter(([, text]) => text)", detail, "no empty box for a bottle with no note")
         self.assertIn(".spirit-note {", self.css)
+
+class TestTheTypeFilterOffersWhiskey(unittest.TestCase):
+    """The wiring for Store.toggleWhiskey (run in test_phone_js.py): a chip at the head of the
+    types that ticks every whiskey type, and one chip for them in the row of what is in force."""
+
+    def setUp(self):
+        self.js = code("app.js")
+        self.css = text("style.css")
+
+    def fn(self, start):
+        block = self.js[self.js.index(start):]
+        return block[:block.index("\nfunction ")]
+
+    def test_the_type_group_opens_with_whiskey(self):
+        paint = self.fn("function paintFilters()")
+        self.assertIn('if (g.key !== "type" || family.length < 2) return null;', paint,
+                      "only among the types, and only when it stands for more than one")
+        self.assertIn("whiskeyChip(g), ...g.options.map(", paint)
+        self.assertIn("onclick: toggleWhiskey,", paint)
+        self.assertIn(".chip.master { border-style: dashed; }", self.css)
+
+    def test_the_press_goes_through_the_stores_rule(self):
+        toggle = self.fn("function toggleWhiskey()")
+        self.assertIn("Store.toggleWhiskey(app.filters.type, Store.filterChoices(knownSpirits()).type)", toggle)
+        self.assertLess(toggle.index("paintFilters();"), toggle.index("paintRows();"))
+
+    def test_all_of_them_ticked_reads_as_one_chip(self):
+        active = self.fn("function activeFilters()")
+        self.assertIn('if (key === "type" && whiskey) out.push({ key, whiskey: true, label: "Whiskey" });', active)
+        self.assertIn('if (key === "type" && whiskey && Store.isWhiskey(value)) continue;', active)
+        self.assertIn("onclick: () => (a.whiskey ? toggleWhiskey() : toggleFilter(a.key, a.value)),",
+                      self.fn("function paintFilters()"))
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -2083,7 +2083,7 @@ class TestTheTablesFiltersTakeSeveralValues(unittest.TestCase):
     def test_the_button_says_what_is_ticked(self):
         src = self.source()
         menu = src[src.index("const facetMenu = (key) =>"):src.index("const controls = ")]
-        self.assertIn('picked.length <= 2 ? `${name}: ${picked.join(", ")}` : `${name} · ${picked.length}`', menu)
+        self.assertIn('shown.length <= 2 ? `${name}: ${shown.join(", ")}` : `${name} · ${shown.length}`', menu)
 
     def test_not_scored_can_be_asked_for(self):
         src = self.source()
@@ -2599,6 +2599,37 @@ class TestExportRatings(AppCase):
         self.assertIn('id: "t-export", onclick: exportRatings,', src)
         self.assertIn('api("/api/export/reviews", { method: "POST" })', src)
         self.assertIn('"Show in folder"', src)
+
+class TestWhiskeyInTheDesktopsTypeFilter(unittest.TestCase):
+    """The same family, by the same rule, at the head of the desktop table's Type filter."""
+
+    def setUp(self):
+        self.app = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
+        self.table = (ROOT / "static" / "table.js").read_text(encoding="utf-8")
+
+    @staticmethod
+    def rule(src):
+        start = src.index("const WHISKEY_TYPES = [")
+        end = src.index("return [...chosen, ...family.filter(", start)
+        return [line.strip() for line in src[start:end].splitlines()]
+
+    def test_the_phone_and_the_desktop_mean_the_same_thing_by_whiskey(self):
+        phone = (ROOT / "docs" / "store.js").read_text(encoding="utf-8")
+        self.assertEqual(self.rule(self.app), self.rule(phone))
+        self.assertIn('"Bourbon", "Rye", "Wheated", "BourRye", "Wheat", "Blended", "Finished",',
+                      " ".join(self.rule(self.app)))
+
+    def test_one_tick_stands_for_every_whiskey_type_in_the_list(self):
+        self.assertIn('const family = key === "type" ? values.filter(isWhiskey) : [];', self.table)
+        self.assertIn("onchange: () => { f.type = toggleWhiskey(f.type, values); keepPlace(); } })", self.table)
+        self.assertIn("whiskeyBox.indeterminate = !whiskey && family.some((t) => picked.includes(t));",
+                      self.table, "half-set while only some of them are ticked")
+
+    def test_the_button_says_whiskey_rather_than_a_count(self):
+        self.assertIn('const shown = whiskey ? ["Whiskey", ...picked.filter((v) => !isWhiskey(v))] : picked;',
+                      self.table)
+        self.assertIn("shown.length <= 2 ? `${name}: ${shown.join(\", \")}` : `${name} · ${shown.length}`",
+                      self.table)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

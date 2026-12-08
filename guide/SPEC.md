@@ -751,6 +751,10 @@ reads as a website someone bookmarked, and it breaks in specific ways in the bar
   opens that bottle — its facts, its special note, its reviews — and Back returns to the table as
   it was left: filters, order and place. Age is a default column beside the name, and Clear
   filters takes every filter off at once.
+- **"Whiskey" in the Type filter** (7 Dec 2026) stands for every whiskey type at once — Bourbon,
+  Rye, Wheated, BourRye, Blended, Single Malt, Single Grain, and any other the workbook names as
+  one. It ticks the types themselves, so each can still be taken off singly; with all of them
+  ticked the filter reads "Whiskey". Phone and desktop alike.
 - **Compare opens on a table of every score.** One row per scored spirit — finished bottles and
   bar pours included, since this is the record of what was given — and across it the total, the
   medal, the flavor total (the whole card less the categories the rubric marks `flavour: false`),

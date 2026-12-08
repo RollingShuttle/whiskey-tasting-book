@@ -79,7 +79,7 @@ a matching `tests/test_*.py` that runs standalone.
 
 ```
 pip install -r requirements.txt
-python -m unittest discover -s tests    # 818 tests, all passing
+python -m unittest discover -s tests    # 831 tests, all passing
 python tools/verify_gate.py             # SPEC §7 shipping gate (reads the master)
 python collection.py                    # health report, writes nothing
 ```
@@ -256,6 +256,21 @@ it has a sitting; a bar pour has no status, so asking for one leaves it out. On 
 taking itself off, and its first chip opens a panel of every group; with nothing in force the row
 offers three shortcuts (In stock, Not scored, Scored). `paintRows` does not repaint the filters,
 so typing leaves them alone; a finished sync repaints both.
+
+**"Whiskey" is a choice in the Type filter that stands for every whiskey type** (7 Dec 2026).
+The owner's commonest question is "whiskey", which was seven ticks: Bourbon, Rye, Wheated,
+BourRye, Blended, Single Malt, Single Grain. The family is `WHISKEY_TYPES` — those seven plus
+Wheat and Finished, the workbook's other two whiskey types — **or** any type whose name says so
+(`whisk`, `bourbon`, `scotch`, the words `malt` and `rye`), so a type added to the workbook later
+is in without this list being remembered. `isWhiskey` / `allWhiskey` / `toggleWhiskey` are kept
+**word for word** in `docs/store.js` (run in V8) and `static/app.js`, and a test compares them.
+It is not a filter of its own: pressing it writes the family's types into `filters.type`, so
+`Store.passes` and every saved filter are unchanged, the types light with it, and any one can be
+taken back off. On the phone it is the dashed `chip master` at the head of the Type group, and
+while every whiskey type is ticked the row of what is in force shows one **Whiskey ×** chip in
+their place (`activeFilters`), counted as one. On the desktop it is the first tick in the Type
+facet — half-set while only some are ticked — and the facet's button then reads "Type: Whiskey".
+It is offered only when it stands for more than one type on the shelf.
 
 **A review can be moved to another bottle** (26 Nov 2026) — the card was scored against the
 wrong one, typically the unopened bottle of a pair. A move is revision n+1 of the same card

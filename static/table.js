@@ -328,7 +328,26 @@ const TableView = (() => {
       if (!values.length) return null;
       const picked = f[key];
       const name = key[0].toUpperCase() + key.slice(1);
+      const keepPlace = () => {
+        const at = menu.scrollTop;
+        render();
+        const again = document.querySelector(".t-facet[open] .t-facet-menu");
+        if (again) again.scrollTop = at;
+      };
+      // "Whiskey" heads the types: one tick for every whiskey type in the list (the rule is
+      // isWhiskey in app.js, the phone's word for word). Its box is half-set while only some of
+      // the family are ticked, and the button outside then reads "Whiskey" rather than a count.
+      const family = key === "type" ? values.filter(isWhiskey) : [];
+      const whiskey = family.length > 1 && allWhiskey(picked, values);
+      const whiskeyBox = family.length > 1
+        ? el("input", { type: "checkbox", checked: whiskey,
+            onchange: () => { f.type = toggleWhiskey(f.type, values); keepPlace(); } })
+        : null;
+      if (whiskeyBox) whiskeyBox.indeterminate = !whiskey && family.some((t) => picked.includes(t));
+      const shown = whiskey ? ["Whiskey", ...picked.filter((v) => !isWhiskey(v))] : picked;
       const menu = el("div", { class: "t-facet-menu" },
+        whiskeyBox ? el("label", { class: "t-choice t-master" }, whiskeyBox,
+                        `Whiskey`, el("span", { class: "t-master-n" }, `all ${family.length}`)) : null,
         ...values.map((v) => el("label", { class: "t-choice" },
           el("input", { type: "checkbox", checked: picked.includes(v),
             onchange: (e) => {
@@ -345,7 +364,7 @@ const TableView = (() => {
                                   open: T.openFacet === key ? "" : null },
         el("summary", { "aria-label": `Filter by ${key}` },
           !picked.length ? name
-            : picked.length <= 2 ? `${name}: ${picked.join(", ")}` : `${name} · ${picked.length}`),
+            : shown.length <= 2 ? `${name}: ${shown.join(", ")}` : `${name} · ${shown.length}`),
         menu);
       box.addEventListener("toggle", () => {
         if (!box.open) { if (T.openFacet === key) T.openFacet = null; return; }

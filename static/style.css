@@ -428,6 +428,9 @@ body.view-analysis #main { max-width: 1960px; }
 }
 .t-facet-menu .t-choice { color: var(--text); white-space: nowrap; cursor: pointer; }
 .t-facet-menu .ghost { align-self: flex-start; margin-top: 2px; }
+/* "Whiskey", above the types it stands for. */
+.t-facet-menu .t-master { padding-bottom: 6px; margin-bottom: 2px; border-bottom: 1px solid var(--line); }
+.t-master-n { margin-left: 6px; color: var(--muted); font-size: 12px; }
 
 .t-chooser {
   flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px 18px;

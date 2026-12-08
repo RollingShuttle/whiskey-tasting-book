@@ -1169,6 +1169,64 @@ class TestTheSameBottleIsOneRow(unittest.TestCase):
                          "they are still one row: the same name from the same house")
 
 @unittest.skipIf(MiniRacer is None, "pip install mini-racer to run the phone scripts for real")
+class TestWhiskeyIsAFamilyOfTypes(unittest.TestCase):
+    """One choice in the Type filter for every whiskey type: Bourbon, Rye, Wheated, BourRye,
+    Blended, Single Malt, Single Grain were seven taps each time the question was "whiskey"."""
+
+    SHELF = ["Bourbon", "Rye", "Wheated", "BourRye", "Blended", "Single Malt", "Single Grain",
+             "Tequila", "Rum", "Gin", "Vodka", "Cognac", "Armagnac", "Liqueur", "Baijiu", "Bitter",
+             "Moonshine"]
+    WHISKEY = SHELF[:7]
+
+    def setUp(self):
+        self.ctx = engine()
+        self.ctx.eval("var __types = " + json.dumps(self.SHELF) + ";")
+
+    def js(self, expr):
+        return json.loads(self.ctx.eval("JSON.stringify(" + expr + ")"))
+
+    def test_the_owners_seven_are_whiskey_and_the_rest_are_not(self):
+        self.assertEqual(self.js("__types.filter(Store.isWhiskey)"), self.WHISKEY)
+
+    def test_a_whiskey_type_added_later_is_in_by_its_name(self):
+        for name in ("Tennessee Whiskey", "Japanese Whisky", "American Single Malt", "scotch", " rye ",
+                     "Wheat", "Finished"):
+            self.assertTrue(self.js("Store.isWhiskey(%s)" % json.dumps(name)), name)
+        for name in ("Red Wine", "Champagne", "Mezcal", "Dry Gin", "Malted Milk Liqueur", "", None):
+            self.assertFalse(self.js("Store.isWhiskey(%s)" % json.dumps(name)),
+                             "%r: a word that merely contains one of ours is not whiskey" % name)
+
+    def test_one_press_ticks_them_all_and_leaves_the_others_alone(self):
+        self.assertEqual(self.js("Store.toggleWhiskey(['Gin'], __types)"), ["Gin"] + self.WHISKEY)
+        self.assertEqual(self.js("Store.toggleWhiskey(['Rye', 'Rum', 'bourbon '], __types)"),
+                         ["Rye", "Rum", "bourbon ", "Wheated", "BourRye", "Blended", "Single Malt", "Single Grain"],
+                         "a family half ticked is completed, not doubled")
+
+    def test_a_second_press_takes_them_all_off(self):
+        ticked = self.js("Store.toggleWhiskey(['Gin'], __types)")
+        self.assertEqual(self.js("Store.toggleWhiskey(%s, __types)" % json.dumps(ticked)), ["Gin"])
+
+    def test_it_reads_as_whiskey_only_while_every_one_of_them_is_ticked(self):
+        ticked = self.js("Store.toggleWhiskey([], __types)")
+        self.assertTrue(self.js("Store.allWhiskey(%s, __types)" % json.dumps(ticked)))
+        self.assertFalse(self.js("Store.allWhiskey(%s, __types)" % json.dumps(ticked[:-1])))
+        self.assertFalse(self.js("Store.allWhiskey([], __types)"))
+
+    def test_with_one_whiskey_type_on_the_shelf_there_is_no_family_to_offer(self):
+        self.assertFalse(self.js("Store.allWhiskey(['Bourbon'], ['Bourbon', 'Gin', 'Red Wine'])"))
+
+    def test_the_filter_then_shows_exactly_the_whiskey(self):
+        shelf = [{"code": "B-%d" % i, "type": t, "status": "Opened", "_sheet": "Bottle"}
+                 for i, t in enumerate(self.SHELF)]
+        codes = self.js(
+            "(function () { var f = Object.assign(Store.noFilters(), {type: Store.toggleWhiskey([], __types)});"
+            " return " + json.dumps(shelf) + ".filter(function (s) {"
+            " return Store.passes(s, f, {gone: false, sittings: false, scored: false}); })"
+            ".map(function (s) { return s.type; }); })()")
+        self.assertEqual(codes, self.WHISKEY)
+
+
+@unittest.skipIf(MiniRacer is None, "pip install mini-racer to run the phone scripts for real")
 class TestBookOrder(unittest.TestCase):
     """Store.bookOrder: the workbook's own sort — Distillery, Type, Name, Release Year, Size, each
     ascending — run over bottles, miniatures and samples together."""

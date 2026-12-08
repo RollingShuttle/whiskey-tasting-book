@@ -283,10 +283,25 @@ function filterGroups() {
 function activeFilters() {
   const f = app.filters, out = [];
   if (f.scored) out.push({ key: "scored", value: f.scored, label: f.scored === "yes" ? "Scored" : "Not scored" });
+  // Every whiskey type ticked is one thing asked for, and reads as one: "Whiskey", not seven
+  // chips trailing off the edge of the screen.
+  const whiskey = Store.allWhiskey(f.type, Store.filterChoices(knownSpirits()).type);
   for (const key of ["status", "type", "kind", "region", "rarity"]) {
-    for (const value of f[key]) out.push({ key, value, label: key === "kind" ? KIND_LABELS[value] || value : value });
+    if (key === "type" && whiskey) out.push({ key, whiskey: true, label: "Whiskey" });
+    for (const value of f[key]) {
+      if (key === "type" && whiskey && Store.isWhiskey(value)) continue;
+      out.push({ key, value, label: key === "kind" ? KIND_LABELS[value] || value : value });
+    }
   }
   return out;
+}
+
+/** Tick every whiskey type there is, or take them all off if they all were (Store.toggleWhiskey).
+    The types that are not whiskey stay as they are. */
+function toggleWhiskey() {
+  app.filters.type = Store.toggleWhiskey(app.filters.type, Store.filterChoices(knownSpirits()).type);
+  paintFilters();
+  paintRows();
 }
 
 function toggleFilter(key, value) {
@@ -326,7 +341,7 @@ function paintFilters() {
     active.length
       ? [...active.map((a) => el("button", {
           type: "button", class: "chip on", "aria-label": `Remove the filter ${a.label}`,
-          onclick: () => toggleFilter(a.key, a.value),
+          onclick: () => (a.whiskey ? toggleWhiskey() : toggleFilter(a.key, a.value)),
         }, a.label, el("span", { class: "x", "aria-hidden": "true" }, "×"))),
          el("button", { type: "button", class: "chip", onclick: () => set({}) }, "Clear")]
       : filterShortcuts().map(([label, patch]) =>
@@ -335,10 +350,23 @@ function paintFilters() {
   panel.hidden = !app.filterOpen;
   if (!app.filterOpen) { panel.replaceChildren(); return; }
   const isOn = (g, value) => (g.one ? app.filters[g.key] === value : app.filters[g.key].includes(value));
+  // The Type group opens with "Whiskey": one press for every whiskey type on the shelf. The
+  // types themselves light with it, so what it took in can be seen, and any one of them can
+  // still be taken back off. It is offered only when it stands for more than one type.
+  const whiskeyChip = (g) => {
+    const offered = g.options.map(([value]) => value);
+    const family = offered.filter(Store.isWhiskey);
+    if (g.key !== "type" || family.length < 2) return null;
+    const on = Store.allWhiskey(app.filters.type, offered);
+    return el("button", {
+      type: "button", class: `chip master${on ? " active" : ""}`, "aria-pressed": String(on),
+      "aria-label": `Whiskey: all ${family.length} whiskey types`, onclick: toggleWhiskey,
+    }, "Whiskey", el("span", { class: "n", "aria-hidden": "true" }, String(family.length)));
+  };
   fill(panel,
     ...filterGroups().map((g) => el("div", { class: "fgroup" },
       el("div", { class: "flabel" }, g.label),
-      el("div", { class: "fopts" }, ...g.options.map(([value, label]) => el("button", {
+      el("div", { class: "fopts" }, whiskeyChip(g), ...g.options.map(([value, label]) => el("button", {
         type: "button", class: `chip${isOn(g, value) ? " active" : ""}`,
         "aria-pressed": String(isOn(g, value)), onclick: () => toggleFilter(g.key, value),
       }, label))))),

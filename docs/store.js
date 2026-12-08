@@ -216,6 +216,34 @@ const Store = (() => {
      any of the choices will do (Bourbon or Rye); across them, every one must hold (…and Opened,
      and not scored). `scored` alone is a single choice — a spirit cannot be both. The rule lives
      here, away from the page, so that the tests run it rather than read it. */
+  /* Whiskey is a family of types, not a type. The workbook's Type column holds Bourbon, Rye,
+     Wheated and the rest, and "all the whiskey" is asked more often than any one of them — which
+     meant ticking seven things. A type is in the family if it is one of the workbook's own whiskey
+     types, listed here, or says so in its name, so one added later (Tennessee Whiskey, an American
+     single malt) is in without anybody remembering to come back to this list. */
+  const WHISKEY_TYPES = ["Bourbon", "Rye", "Wheated", "BourRye", "Wheat", "Blended", "Finished",
+                         "Single Malt", "Single Grain"];
+  const sameType = (a, b) => String(a ?? "").trim().toLowerCase() === String(b ?? "").trim().toLowerCase();
+  function isWhiskey(type) {
+    const t = String(type ?? "").trim().toLowerCase();
+    return !!t && (WHISKEY_TYPES.some((w) => sameType(w, t)) || /whisk|bourbon|scotch|\bmalt\b|\brye\b/.test(t));
+  }
+  /** Whether every whiskey type on offer is ticked. It takes more than one: with a single whiskey
+      type on the shelf, "Whiskey" would be a second name for it. */
+  function allWhiskey(chosen, offered) {
+    const family = offered.filter(isWhiskey);
+    return family.length > 1 && family.every((t) => chosen.some((c) => sameType(c, t)));
+  }
+  /** `chosen` with the whole family ticked — or with all of it taken off, if it all already was.
+      What is not whiskey is left exactly as it was. */
+  function toggleWhiskey(chosen, offered) {
+    const family = offered.filter(isWhiskey);
+    if (family.length && family.every((t) => chosen.some((c) => sameType(c, t)))) {
+      return chosen.filter((c) => !isWhiskey(c));
+    }
+    return [...chosen, ...family.filter((t) => !chosen.some((c) => sameType(c, t)))];
+  }
+
   const noFilters = () => ({ scored: "", status: [], kind: [], type: [], region: [], rarity: [] });
   const sameWord = (a, b) => String(a ?? "").trim().toLowerCase() === String(b ?? "").trim().toLowerCase();
   const countFilters = (f) => (f.scored ? 1 : 0)
@@ -757,6 +785,7 @@ const Store = (() => {
     mode, isLocal, setMode, addLocalSpirit, updateLocalSpirit, removeLocalSpirit,
     types, canonicalType,
     noFilters, countFilters, passes, filterChoices,
+    WHISKEY_TYPES, isWhiskey, allWhiskey, toggleWhiskey,
     exportAll, importAll,
     queue, enqueue, drop, noteFailure, queueCount,
     cards, cardsFor, addCard, markSent, reviseCard, moveCard, deleteCard, buried,
