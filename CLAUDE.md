@@ -79,7 +79,7 @@ a matching `tests/test_*.py` that runs standalone.
 
 ```
 pip install -r requirements.txt
-python -m unittest discover -s tests    # 840 tests, all passing
+python -m unittest discover -s tests    # 851 tests, all passing
 python tools/verify_gate.py             # SPEC §7 shipping gate (reads the master)
 python collection.py                    # health report, writes nothing
 ```
@@ -287,6 +287,19 @@ or "Every type" when all are ticked — which takes the whole group off; a singl
 back in the panel. On the desktop it is the first thing in a long facet's list (`.t-all` in
 `facetMenu`), and the facet's button reads "Type: all".
 
+**Size and Qty are columns in both tables** (8 Dec 2026). The owner could see that a name had
+two samples but not that one of them was held twice: the Sample sheet counts the same sample in
+its `quantity` column (one row that says 2), which nothing showed. `sizeText(s)` gives a size in
+the workbook's own unit — a bottle's `size_ml`, a sample's `sizeoz` — and `quantityOf(s)` the
+count, **null where the workbook keeps none** (a second bottle is a second row; do not show a
+bottle as 1). Both are kept the same in `docs/store.js` and `static/app.js`. Desktop: `size_oz`
+(label "Size", sorted in ounces, drawn by `sizeText`) and `quantity` ("Qty") are default columns
+after Year, and the collection and retired row builders copy `size_ml`, `sizeoz` and
+`quantity`. Phone: `size` and `qty` are core `FIELDS` before `n`, so the table is wider than the
+screen — **the Name column is sticky** (`.ptable th.t-name, td.t-name`), because a count read
+with no name beside it is a number about nothing. The rows under an opened name carry
+"· 1 oz · ×2" on both halves, and the phone's bottle page says "2 in stock".
+
 **A review can be moved to another bottle** (26 Nov 2026) — the card was scored against the
 wrong one, typically the unopened bottle of a pair. A move is revision n+1 of the same card
 naming the other spirit and carrying `moved_from`; nothing else on it changes and nothing is
@@ -418,7 +431,8 @@ them; they are ignored.
 **A bottle is named in full, and its page shows the workbook's note** (26 Nov 2026). The phone
 table's Name cell carries the distillery under the name (`.t-title` / `.t-sub` in
 `docs/table.js`) — "8 Year" and "10 Year" are a dozen bottles each without one. The columns
-stand **code, name, year, type, proof, n** (the owner's order; it is the order of `FIELDS`). **Book order**
+stand **code, name, year, type, proof, size, qty, n** (the owner's order, with size and qty added
+8 Dec; it is the order of `FIELDS`). **Book order**
 is an order in the sort picker but not a column: its field says `within: "name"`, and the name's
 header reads "Book order" while the rows are in it. The bottle's page on the phone
 (`openDetail`) shows **Special note** — `Store.specialNote(s)`, the Sample sheet's

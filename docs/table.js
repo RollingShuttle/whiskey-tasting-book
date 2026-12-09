@@ -55,6 +55,13 @@ const TableView = (() => {
       of: (r) => (r.spirit.type || "").toLowerCase(), show: (r) => r.spirit.type || "—" },
     { key: "proof", label: "Proof", core: true, num: true,
       of: (r) => r.proof, show: (r) => (r.proof === null ? "—" : r.proof) },
+    // How much of it there is: the size in the workbook's own unit (sorted in ounces), and how
+    // many of the same sample are held — the way to see which are there twice. A second bottle is
+    // a second row, so a bottle has no count.
+    { key: "size", label: "Size", core: true, num: true,
+      of: (r) => r.oz, show: (r) => r.size || "—" },
+    { key: "qty", label: "Qty", core: true, num: true,
+      of: (r) => r.qty, show: (r) => (r.qty === null ? "—" : r.qty) },
     { key: "n", label: "n", core: true, num: true,
       of: (r) => r.n || null, show: (r) => r.n || "" },
 
@@ -95,6 +102,7 @@ const TableView = (() => {
         proofDiff: num(s.proof_diff),        // bottling proof less barrel-entry proof; can be negative
         year: num(s.release_year) === null ? null : Math.round(num(s.release_year)),
         paid,
+        oz: oz || null, size: Store.sizeText(s), qty: Store.quantityOf(s),
         valuePerOz: paid !== null && oz ? round1(paid / oz) : null,
         n: career ? career.n : 0,
         owned: s.owned !== false,
@@ -164,7 +172,7 @@ const TableView = (() => {
       ...cols.map((f) => {
         const mine = sort === f.key || chosen.within === f.key;
         return el("th", {
-          class: (f.num ? "t-num" : "") + (mine ? " sorted" : ""),
+          class: (f.num ? "t-num" : "") + (mine ? " sorted" : "") + (f.key === "name" ? " t-name" : ""),
           onclick: () => pick(mine ? sort : f.key),
         }, mine ? chosen.label : f.label,
            mine ? el("span", { class: "t-caret" }, desc ? " ▾" : " ▴") : null);

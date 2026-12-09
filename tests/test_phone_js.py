@@ -1227,6 +1227,38 @@ class TestWhiskeyIsAFamilyOfTypes(unittest.TestCase):
 
 
 @unittest.skipIf(MiniRacer is None, "pip install mini-racer to run the phone scripts for real")
+class TestSizeAndQuantity(unittest.TestCase):
+    """Store.sizeText and Store.quantityOf: a size in the workbook's own unit, and a count only
+    where the workbook keeps one."""
+
+    def setUp(self):
+        self.ctx = engine()
+
+    def size(self, spirit):
+        return self.ctx.eval("Store.sizeText(" + json.dumps(spirit) + ")")
+
+    def qty(self, spirit):
+        return self.ctx.eval("Store.quantityOf(" + json.dumps(spirit) + ")")
+
+    def test_a_bottle_is_in_millilitres_and_a_sample_in_ounces(self):
+        self.assertEqual(self.size({"size_ml": 750.0}), "750 ml")
+        self.assertEqual(self.size({"size_ml": 50}), "50 ml")
+        self.assertEqual(self.size({"sizeoz": 1.0}), "1 oz")
+        self.assertEqual(self.size({"sizeoz": 0.5}), "0.5 oz")
+        self.assertEqual(self.size({"size_oz": 25.36}), "25.36 oz", "a table row carries only its ounces")
+
+    def test_no_size_is_no_text(self):
+        for blank in ({}, {"sizeoz": None}, {"size_ml": ""}, {"sizeoz": 0}):
+            self.assertIsNone(self.size(blank), blank)
+
+    def test_a_count_is_only_what_the_workbook_says(self):
+        self.assertEqual(self.qty({"quantity": 2.0}), 2)
+        self.assertEqual(self.qty({"quantity": 1}), 1)
+        for blank in ({}, {"quantity": None}, {"quantity": ""}, {"quantity": "two"}):
+            self.assertIsNone(self.qty(blank), "%r: a bottle has no count; it is not one" % blank)
+
+
+@unittest.skipIf(MiniRacer is None, "pip install mini-racer to run the phone scripts for real")
 class TestBookOrder(unittest.TestCase):
     """Store.bookOrder: the workbook's own sort — Distillery, Type, Name, Release Year, Size, each
     ascending — run over bottles, miniatures and samples together."""

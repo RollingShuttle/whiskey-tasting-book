@@ -22,6 +22,20 @@ const accentFor = (t) => TYPE_ACCENT[t] || "var(--muted)";
     the time. The vocabulary lives in collection.py; this only reads the verdict it derived. */
 const goneSpirit = (s) => s.owned === false && !!s.status;
 
+/* How much of it there is. A size is shown in the unit the workbook keeps it in — a bottle's
+   millilitres, a sample's ounces — and a quantity only where the workbook counts one: the Sample
+   sheet does (two of the same sample is one row that says 2); a second bottle is a second row. */
+function sizeText(s) {
+  const n = (v) => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
+  if (n(s.size_ml)) return `${n(s.size_ml)} ml`;
+  const oz = n(s.sizeoz) ?? n(s.size_oz);
+  return oz ? `${oz} oz` : null;
+}
+function quantityOf(s) {
+  const q = Number(s.quantity);
+  return s.quantity === null || s.quantity === undefined || s.quantity === "" || !Number.isFinite(q) ? null : q;
+}
+
 /* Whiskey is a family of types, not a type. The workbook's Type column holds Bourbon, Rye,
    Wheated and the rest, and "all the whiskey" is asked more often than any one of them — which
    meant ticking seven things. A type is in the family if it is one of the workbook's own whiskey
@@ -716,7 +730,11 @@ function renderResults() {
   // As a member of an opened group a row is told apart by its special note, year and status:
   // the name is on the row above it, and is the one thing they all share.
   const row = (s, member = false) => {
-    const facts = [s.age ? `${s.age}y` : s.age_label, s.proof ? `${s.proof}pf` : null];
+    // Under an opened name, how much of each: its size, and how many where there are several —
+    // two samples of one thing differ in nothing else.
+    const held = quantityOf(s);
+    const facts = [s.age ? `${s.age}y` : s.age_label, s.proof ? `${s.proof}pf` : null,
+                   ...(member ? [sizeText(s), held > 1 ? `×${held}` : null] : [])];
     const meta = [member ? null : s.type, ...facts,
                   !member && s.release_year ? String(Math.round(s.release_year)) : null]
       .filter(Boolean).join(" · ");

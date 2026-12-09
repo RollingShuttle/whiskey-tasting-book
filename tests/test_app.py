@@ -2433,7 +2433,7 @@ class TestTheTableShowsAge(AppCase):
         src = (ROOT / "static" / "table.js").read_text(encoding="utf-8")
         self.assertIn('return years !== null ? `${years} yr` : (row.age_label || null);', src)
         self.assertIn('if (col.key === "age") {', src)
-        self.assertIn('c.key === "age" ? (r.age ?? r.age_label) : r[c.key]', src, "and the CSV carries it too")
+        self.assertIn('c.key === "age" ? (r.age ?? r.age_label)', src, "and the CSV carries it too")
 
 
 class TestOpeningABottleAndComingBack(unittest.TestCase):
@@ -2659,6 +2659,56 @@ class TestSelectAllInTheDesktopsLongFilters(unittest.TestCase):
 
     def test_the_button_outside_says_all_rather_than_a_count(self):
         self.assertIn("everything && values.length >= MANY_CHOICES ? `${name}: all`", self.table)
+
+class TestTheTableShowsSizeAndQuantity(AppCase):
+    """Size and Qty stand in the collection's table by default: how big a sample is, and how many
+    of the same one are held — the workbook's own count, which is how a duplicate is seen."""
+
+    def serve(self, **sample):
+        spirits = [dict(sp, **sample) if sp["code"] == "S-1" else sp for sp in FIXTURE_SNAPSHOT["spirits"]]
+        self.snap.write_text(json.dumps(dict(FIXTURE_SNAPSHOT, spirits=spirits)), encoding="utf-8")
+        return app_mod.create_app(
+            "config.yaml", app_folder=str(self.tmp / "journal"), snapshot_path=str(self.snap),
+            master="Z:/nonexistent/x.xlsx", rollup=str(self.tmp / "r.xlsx"),
+            backups=str(self.tmp / "b")).test_client()
+
+    def test_both_are_shown_by_default_after_the_year(self):
+        cols = self.c.get("/api/table/collection").get_json()["columns"]
+        keys = [c["key"] for c in cols]
+        at = keys.index("release_year")
+        self.assertEqual(keys[at + 1:at + 3], ["size_oz", "quantity"])
+        by = {c["key"]: c for c in cols}
+        self.assertEqual((by["size_oz"]["label"], by["size_oz"]["default"]), ("Size", True))
+        self.assertEqual((by["quantity"]["label"], by["quantity"]["default"]), ("Qty", True))
+        self.assertEqual(keys.count("size_oz"), 1)
+
+    def test_a_row_carries_the_count_and_the_size_in_its_own_unit(self):
+        """Declared is not enough: a column the row builder does not copy is a dash for ever."""
+        rows = {r["code"]: r for r in self.serve(quantity=2.0).get("/api/table/collection").get_json()["rows"]}
+        self.assertEqual((rows["S-1"]["quantity"], rows["S-1"]["sizeoz"], rows["S-1"]["size_oz"]), (2.0, 1.0, 1.0))
+        self.assertEqual((rows["B-18"]["quantity"], rows["B-18"]["size_ml"]), (None, 750.0),
+                         "a bottle has a size and no count: a second bottle is a second row")
+        self.assertAlmostEqual(rows["B-18"]["size_oz"], 25.36, places=2)
+
+    def test_the_page_shows_the_workbooks_unit_and_sorts_in_ounces(self):
+        table = (ROOT / "static" / "table.js").read_text(encoding="utf-8")
+        page = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('if (col.key === "size_oz") {', table)
+        self.assertIn("const shown = sizeText(row);", table)
+        self.assertIn('c.key === "size_oz" ? sizeText(r) : r[c.key]', table, "and the CSV says the same")
+        self.assertIn("if (n(s.size_ml)) return `${n(s.size_ml)} ml`;", page)
+
+    def test_the_phone_and_the_desktop_read_them_the_same_way(self):
+        def rule(src):
+            block = src[src.index("function sizeText(s) {"):]
+            return [line.strip() for line in block[:block.index("return s.quantity === null")].splitlines()]
+        page = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
+        phone = (ROOT / "docs" / "store.js").read_text(encoding="utf-8")
+        self.assertEqual(rule(page), rule(phone))
+
+    def test_an_opened_names_rows_in_the_score_list_say_how_much(self):
+        page = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("...(member ? [sizeText(s), held > 1 ? `×${held}` : null] : [])];", page)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

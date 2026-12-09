@@ -555,6 +555,10 @@ function spiritRow(s, member = false) {
   const facts = [s.age ? `${s.age} yr` : s.age_label, s.proof ? `${s.proof} pf` : null];
   const meta = [s.type, ...facts, s.release_year ? String(Math.round(s.release_year)) : null]
     .filter(Boolean).join(" · ");
+  // Under an opened name, how much of each: its size, and how many where there are several —
+  // two samples of one thing differ in nothing else.
+  const held = Store.quantityOf(s);
+  const amount = [Store.sizeText(s), held > 1 ? `×${held}` : null];
   return el("li", {
     class: `row${member ? " member" : ""}${s.owned === false ? " gone" : ""}`,
     style: `border-left-color:${accentFor(s.type)}`,
@@ -565,7 +569,7 @@ function spiritRow(s, member = false) {
         member ? Store.memberLabel(s) : (s.name || s.display_name || s.code),
         gone && !member ? el("span", { class: "tag" }, s.status) : null),
       el("div", { class: "row-sub" }, member
-        ? [s.code, ...facts].filter(Boolean).join(" · ")
+        ? [s.code, ...facts, ...amount].filter(Boolean).join(" · ")
         : [s.distillery, meta].filter(Boolean).join(" · "))),
     scoreCell(careerFor(s.code)));
 }
@@ -634,9 +638,11 @@ function openDetail(code, { push = true } = {}) {
   app.detailCode = code;
   const career = careerFor(code);
   const sittings = sittingsFor(code);
+  const held = Store.quantityOf(s);
   const meta = [s.type, s.region, s.age ? `${s.age} yr` : s.age_label,
                 s.proof ? `${s.proof} proof` : null,
-                s.release_year ? `released ${Math.round(s.release_year)}` : null]
+                s.release_year ? `released ${Math.round(s.release_year)}` : null,
+                Store.sizeText(s), held > 1 ? `${held} in stock` : null]
     .filter(Boolean).join(" · ");
 
   fill(screens.detail,

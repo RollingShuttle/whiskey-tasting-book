@@ -49,6 +49,10 @@ def spirits(count=36):
     for sp in out:
         if sp["code"] in same:
             sp.update(distillery="Black Fen", name="Antique Reserve", **same[sp["code"]])
+    # A sample is kept in ounces and counted: two of the same sample is one row that says 2.
+    for i, sp in enumerate(s for s in out if s["_sheet"] == "Sample"):
+        del sp["size_ml"]
+        sp.update(sizeoz=[1.0, 2.0, 0.5][i % 3], quantity=float(1 + (i % 4 == 1) + (i == 5)))
     return out
 
 

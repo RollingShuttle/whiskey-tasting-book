@@ -474,6 +474,12 @@ select:focus { outline: 2px solid var(--brass-bright); border-color: transparent
 .ptable .t-num { text-align: right; font-variant-numeric: tabular-nums; }
 .ptable .t-code { color: var(--muted); font-variant-numeric: tabular-nums; }
 .ptable .t-name { max-width: 12rem; }
+/* The name stays put while the table is drawn sideways. Eight columns do not fit a phone, and a
+   size or a count read with no name beside it is a number about nothing. */
+.ptable th.t-name, .ptable td.t-name {
+  position: sticky; left: 0; z-index: 1; background: var(--bg);
+  box-shadow: 1px 0 0 var(--line);
+}
 .ptable .t-title { font-family: var(--serif); overflow: hidden; text-overflow: ellipsis; }
 .ptable .t-sub { color: var(--muted); font-size: 0.68rem; margin-top: 1px;
                  overflow: hidden; text-overflow: ellipsis; }

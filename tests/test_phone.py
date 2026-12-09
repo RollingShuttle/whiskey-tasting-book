@@ -1607,10 +1607,12 @@ class TestABottleIsNamedInFull(unittest.TestCase):
         self.assertIn('distillery: String(s.distillery || "").trim(),', self.table)
         self.assertIn(".ptable .t-sub {", self.css)
 
-    def test_the_columns_stand_code_name_year_type_proof_n(self):
-        """The order the owner reads a bottle in: its code, what it is, the year, then the rest."""
+    def test_the_columns_stand_code_name_year_type_proof_size_qty_n(self):
+        """The order the owner reads a bottle in: its code, what it is, the year, then the rest —
+        with how much of it there is (size, and how many of a sample) before the sittings."""
         core = re.findall(r'\{ key: "(\w+)", label: "[^"]+", core: true', self.table)
-        self.assertEqual(core, ["code", "name", "year", "type", "proof", "n"])
+        self.assertEqual(core, ["code", "name", "year", "type", "proof", "size", "qty", "n"])
+        self.assertIn("oz: oz || null, size: Store.sizeText(s), qty: Store.quantityOf(s),", self.table)
         self.assertIn('let sort = "name";', self.table, "it still opens in name order")
 
     def test_equal_names_fall_in_distillery_order(self):
@@ -1732,6 +1734,36 @@ class TestSelectAllInTheBigFilterGroups(unittest.TestCase):
     def test_the_button_is_words_with_a_full_size_target(self):
         self.assertIn(".fall::before { content: \"\"; position: absolute; inset: -14px -12px; }", self.css)
         self.assertIn(".flabel { display: flex; align-items: center; justify-content: space-between; }", self.css)
+
+class TestHowMuchOfItThereIs(unittest.TestCase):
+    """A sample held twice is one row in the workbook that says 2, and two samples of one thing
+    differ in nothing but their size. Both are shown where a sample is told from the next."""
+
+    def setUp(self):
+        self.js = code("app.js")
+
+    def fn(self, start):
+        block = self.js[self.js.index(start):]
+        return block[:block.index("\nfunction ")]
+
+    def test_an_opened_names_rows_say_the_size_and_the_count(self):
+        row = self.fn("function spiritRow(")
+        self.assertIn("const amount = [Store.sizeText(s), held > 1 ? `×${held}` : null];", row)
+        self.assertIn('? [s.code, ...facts, ...amount].filter(Boolean).join(" · ")', row)
+
+    def test_the_name_stays_in_view_while_the_table_is_drawn_sideways(self):
+        """Eight columns do not fit a phone; Size and Qty are past the edge, and a count with no
+        name beside it says nothing."""
+        css = text("style.css")
+        rule = css[css.index(".ptable th.t-name, .ptable td.t-name {"):]
+        rule = rule[:rule.index("}")]
+        self.assertIn("position: sticky; left: 0;", rule)
+        self.assertIn("background: var(--bg);", rule, "or the columns show through it as they pass")
+        self.assertIn('(f.key === "name" ? " t-name" : "")', code("table.js"), "the heading with it")
+
+    def test_the_bottles_page_says_them_too(self):
+        detail = self.fn("function openDetail(")
+        self.assertIn("Store.sizeText(s), held > 1 ? `${held} in stock` : null]", detail)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

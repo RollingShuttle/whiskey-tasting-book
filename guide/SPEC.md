@@ -760,6 +760,11 @@ reads as a website someone bookmarked, and it breaks in specific ways in the bar
   Region. It ticks the whole group, for "everything except these two"; once all are ticked it
   reads Clear. A group ticked past four choices shows in the row of filters as one chip that
   counts them ("Type · 15", "Every region"). Phone and desktop alike.
+- **Size and Qty** (8 Dec 2026) are columns in the collection's table on both halves: the size
+  in the workbook's own unit (ml for a bottle, oz for a sample) and how many of the same sample
+  are held — the Sample sheet's own count, which is how a duplicate is seen. Bottles have no
+  count: a second bottle is a second row. On the phone the Name column stays in place while the
+  table is drawn sideways to them.
 - **Compare opens on a table of every score.** One row per scored spirit — finished bottles and
   bar pours included, since this is the record of what was given — and across it the total, the
   medal, the flavor total (the whole card less the categories the rubric marks `flavour: false`),

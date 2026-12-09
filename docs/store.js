@@ -642,6 +642,20 @@ const Store = (() => {
       || String(a.code || "").localeCompare(String(b.code || ""), "en", { numeric: true });
   }
 
+  /* How much of it there is. A size is shown in the unit the workbook keeps it in — a bottle's
+     millilitres, a sample's ounces — and a quantity only where the workbook counts one: the Sample
+     sheet does (two of the same sample is one row that says 2); a second bottle is a second row. */
+  function sizeText(s) {
+    const n = (v) => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
+    if (n(s.size_ml)) return `${n(s.size_ml)} ml`;
+    const oz = n(s.sizeoz) ?? n(s.size_oz);
+    return oz ? `${oz} oz` : null;
+  }
+  function quantityOf(s) {
+    const q = Number(s.quantity);
+    return s.quantity === null || s.quantity === undefined || s.quantity === "" || !Number.isFinite(q) ? null : q;
+  }
+
   // -- one name, several bottles ----------------------------------------------
   // The shelf holds the same whiskey more than once: a second bottle bought, another year's
   // release, three samples of one thing. Same distillery and same name is the same bottle for
@@ -790,7 +804,7 @@ const Store = (() => {
     queue, enqueue, drop, noteFailure, queueCount,
     cards, cardsFor, addCard, markSent, reviseCard, moveCard, deleteCard, buried,
     groupKey, groupSpirits, memberLabel, specialNote, publishedCareer,
-    bookOrder, BOOK_ORDER,
+    bookOrder, BOOK_ORDER, sizeText, quantityOf,
     meta, setMeta, restoreFromNative, lastWriteError: () => lastWriteError,
     submitScorecard, submitPending, submitEncounter,
     encounters, addEncounter, asSpirit,

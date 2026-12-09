@@ -83,13 +83,17 @@ COLLECTION_COLUMNS = [
     {"key": "source",           "label": "Source",   "type": "text",  "default": False},
     {"key": "proof",            "label": "Proof",    "type": "num",   "default": True},
     {"key": "release_year",     "label": "Year",     "type": "int",   "default": True},
+    # How much of it there is. Size sorts in ounces and shows in the workbook's own unit (a
+    # bottle's ml, a sample's oz). Qty is the Sample sheet's count of the same sample — the way
+    # to see which are held twice; a second bottle is a second row, so bottles have none.
+    {"key": "size_oz",          "label": "Size",     "type": "num",   "default": True},
+    {"key": "quantity",         "label": "Qty",      "type": "int",   "default": True},
     {"key": "abv",              "label": "ABV",      "type": "num",   "default": False},
     # Two of the workbook's own columns. Proof Diff is bottling proof less barrel-entry proof —
     # it holds as proof − entry_proof on every row that has all three — and can be negative.
     {"key": "conc_ratio",       "label": "Conc. ratio", "type": "num2", "default": False},
     {"key": "proof_diff",       "label": "Proof diff",  "type": "num",  "default": False},
     {"key": "paid",             "label": "Paid",     "type": "money", "default": True},
-    {"key": "size_oz",          "label": "Size oz",  "type": "num",   "default": False},
     {"key": "value_per_oz",     "label": "$ / oz",   "type": "money", "default": True},
     {"key": "best",             "label": "Best",     "type": "int",   "default": False},
     {"key": "worst",            "label": "Worst",    "type": "int",   "default": False},
@@ -863,6 +867,8 @@ def create_app(config_path="config.yaml", *, app_folder=None, snapshot_path=None
                 "conc_ratio": sp.get("conc_ratio"), "proof_diff": sp.get("proof_diff"),
                 "release_year": sp.get("release_year"),
                 "paid": sp.get("paid"), "size_oz": sp.get("size_oz"),
+                "size_ml": sp.get("size_ml"), "sizeoz": sp.get("sizeoz"),
+                "quantity": sp.get("quantity"),
                 "value_per_oz": sp.get("value_per_oz"),
                 "score_per_dollar": _ratio(bits["career_score"], sp.get("paid"), 3),
                 **bits,
@@ -892,6 +898,8 @@ def create_app(config_path="config.yaml", *, app_folder=None, snapshot_path=None
                 "proof": f.get("proof"), "abv": f.get("abv"),
                 "release_year": f.get("release_year"),
                 "paid": f.get("paid"), "size_oz": f.get("size_oz"),
+                "size_ml": f.get("size_ml"), "sizeoz": f.get("sizeoz"),
+                "quantity": f.get("quantity"),
                 "value_per_oz": f.get("value_per_oz"),
                 "score_per_dollar": _ratio(bits["career_score"], f.get("paid"), 3),
                 **bits,
@@ -913,7 +921,8 @@ def create_app(config_path="config.yaml", *, app_folder=None, snapshot_path=None
                 **_age_parts(enc.get("age")),
                 "proof": enc.get("proof"), "abv": None,
                 "release_year": None,
-                "paid": None, "size_oz": None,
+                "paid": None, "size_oz": None, "size_ml": None, "sizeoz": None,
+                "quantity": None,
                 "value_per_oz": _pour_value_per_oz(sits),
                 "score_per_dollar": None,
                 **bits,

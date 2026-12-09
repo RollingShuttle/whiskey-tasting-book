@@ -176,6 +176,10 @@ const TableView = (() => {
       const shown = ageText(row);
       return shown === null ? el("td", { class: "t-null" }, "—") : el("td", { class: "t-num" }, shown);
     }
+    if (col.key === "size_oz") {                 // sorted in ounces, shown in the workbook's unit
+      const shown = sizeText(row);
+      return shown === null ? el("td", { class: "t-null" }, "—") : el("td", { class: "t-num" }, shown);
+    }
     const raw = col.key === lensKey() ? row.lens_score : row[col.key];
     const text = fmt(raw, col.type);
     if (col.type === "medal" && !lensIsEverything(T.lens.keys)) {
@@ -801,7 +805,8 @@ const TableView = (() => {
     const lines = [shown.map((c) => csvCell(c.label)).join(",")];
     for (const r of list) {
       lines.push(shown.map((c) => csvCell(c.key === lensKey() ? r.lens_score
-                                          : c.key === "age" ? (r.age ?? r.age_label) : r[c.key]))
+                                          : c.key === "age" ? (r.age ?? r.age_label)
+                                          : c.key === "size_oz" ? sizeText(r) : r[c.key]))
                       .join(","));
     }
     const stamp = new Date().toISOString().slice(0, 10);
