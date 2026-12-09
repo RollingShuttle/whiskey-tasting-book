@@ -199,6 +199,44 @@ def _read_dropdowns(xlsx_path: Path, tables: dict) -> dict:
     return out
 
 
+# A size with its unit written on it: "200ml", "100 mL", "20cl", "1L", "2 oz".
+_SIZE_RE = re.compile(r"^([0-9]*\.?[0-9]+)\s*(ml|cl|l|fl\.?\s*oz|oz|ounces?)\.?$", re.IGNORECASE)
+_TO_ML = {"ml": 1.0, "cl": 10.0, "l": 1000.0}
+
+
+def _size(v, unit):
+    """A size cell -> (millilitres, ounces, unread).
+
+    Exactly one of the first two is set, in whichever unit the cell is in; the other is None.
+    `unit` is the column's own — "ml" for the Bottle and Miniature sheets' Size (ml), "oz" for
+    the Sample sheet's Size(oz) — and is what a bare number means.
+
+    The Sample sheet's column is ounces, and a sample too big to be sensibly given in ounces is
+    typed with its unit instead: "100ml", "200ml". Read as a plain number that is nothing at
+    all, so those samples had no size anywhere — not on the table, not in a value per ounce. A
+    unit written in the cell is believed over the column's.
+
+    `unread` is the cell's text when it holds something that is not a size, so the health report
+    can say so; a blank, or a word that means "none" (N/A), is not a problem and is None.
+    """
+    if isinstance(v, bool):
+        return None, None, None
+    plain = _num(v)
+    if plain is not None:
+        return (plain, None, None) if unit == "ml" else (None, plain, None)
+    text = _txt(v)
+    if not text or text.upper() in {"NAS", "N/A", "NA", "-", "—", "#VALUE!", "UNKNOWN"}:
+        return None, None, None
+    m = _SIZE_RE.match(text.replace(",", ""))
+    if not m:
+        return None, None, text
+    amount = float(m.group(1))
+    said = m.group(2).lower()
+    if said in _TO_ML:
+        return amount * _TO_ML[said], None, None
+    return None, amount, None
+
+
 def _num(v):
     """Numbers that may arrive as 'NAS', 'N/A', '#VALUE!' or blank -> None."""
     if v is None or isinstance(v, bool):
@@ -235,6 +273,7 @@ class Collection:
         self.rows: dict[str, list] = {}
         self.dropdowns: dict[str, dict] = {}      # {sheet: {column: [choices]}}, see _read_dropdowns
         self.issues: list[Issue] = []
+        self._unread_sizes: dict[str, list] = {}  # {sheet: [(row, text)]} — see _size
         self._fingerprint = None
         self._formula_cache = {}
 
@@ -313,8 +352,19 @@ class Collection:
                     continue
                 raw = values[i]
                 key = col.lower().replace(" ", "_").replace(".", "").replace("(", "").replace(")", "")
-                if col in {"Release Year", "Age", "Proof", "ABV", "Entry Proof", "Proof Diff",
-                           "Conc. Ratio", "Size (ml)", "Size(oz)", "Paid", "Quantity"}:
+                if col in {"Size (ml)", "Size(oz)"}:
+                    # In the column's unit unless the cell names another: "200ml" among the
+                    # ounces is a 200 ml sample, and is filed as millilitres (see _size).
+                    ml, oz, unread = _size(raw, "ml" if col == "Size (ml)" else "oz")
+                    rec[key] = ml if col == "Size (ml)" else oz
+                    if col == "Size(oz)" and ml is not None:
+                        rec["size_ml"] = ml
+                    if col == "Size (ml)" and oz is not None:
+                        rec["sizeoz"] = oz
+                    if unread:
+                        self._unread_sizes.setdefault(tdef.sheet, []).append((excel_row, unread))
+                elif col in {"Release Year", "Age", "Proof", "ABV", "Entry Proof", "Proof Diff",
+                           "Conc. Ratio", "Paid", "Quantity"}:
                     rec[key] = _num(raw)
                     if col == "Age" and rec[key] is None and _txt(raw):
                         rec["age_label"] = _txt(raw)         # keep "NAS" rather than losing it
@@ -410,6 +460,13 @@ class Collection:
                 self.issues.append(Issue("error", sheet, f"{len(blanks)} row(s) with no Bottle Code: {blanks[:8]}"))
             if malformed:
                 self.issues.append(Issue("error", sheet, f"malformed code(s): {malformed[:8]}"))
+
+            unread = getattr(self, "_unread_sizes", {}).get(sheet) or []
+            if unread:
+                self.issues.append(Issue("warn", sheet,
+                    f"{len(unread)} size(s) could not be read: "
+                    f"{[f'row {row}: {text}' for row, text in unread[:6]]} — write a number, or "
+                    "a number with ml, cl, l or oz; until then the spirit shows no size"))
 
             unknown = sorted({(r.get("status") or "").strip() for r in rows
                               if (r.get("status") or "").strip()

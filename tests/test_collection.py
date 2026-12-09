@@ -63,6 +63,77 @@ class TestPureHelpers(unittest.TestCase):
         self.assertIsNone(C._num(True))                     # bools are not proof values
 
 
+class TestSizesWithAUnit(unittest.TestCase):
+    """The Sample sheet's size column is ounces, and a sample too big for ounces is typed with
+    its unit: "100ml", "200ml". Read as a plain number that was nothing, so those samples had
+    no size anywhere."""
+
+    def test_a_bare_number_is_in_the_columns_own_unit(self):
+        self.assertEqual(C._size(2, "oz"), (None, 2.0, None))
+        self.assertEqual(C._size(0.5, "oz"), (None, 0.5, None))
+        self.assertEqual(C._size(750, "ml"), (750.0, None, None))
+        self.assertEqual(C._size("1,000", "ml"), (1000.0, None, None))
+
+    def test_a_unit_written_in_the_cell_is_believed(self):
+        for text in ("200ml", "200 ml", "200ML", " 200 mL ", "200ml."):
+            self.assertEqual(C._size(text, "oz"), (200.0, None, None), text)
+        self.assertEqual(C._size("100ml", "oz"), (100.0, None, None))
+        self.assertEqual(C._size("20cl", "oz"), (200.0, None, None))
+        self.assertEqual(C._size("1L", "oz"), (1000.0, None, None))
+        self.assertEqual(C._size("0.7 l", "ml"), (700.0, None, None))
+        self.assertEqual(C._size("2oz", "oz"), (None, 2.0, None))
+        self.assertEqual(C._size("25.4 oz", "ml"), (None, 25.4, None), "ounces in the ml column")
+        self.assertEqual(C._size("1.5 fl oz", "oz"), (None, 1.5, None))
+
+    def test_a_blank_is_no_size_and_no_problem(self):
+        for blank in (None, "", "  ", "N/A", "-", True):
+            self.assertEqual(C._size(blank, "oz"), (None, None, None), repr(blank))
+
+    def test_words_that_are_not_a_size_are_handed_back_to_be_reported(self):
+        self.assertEqual(C._size("half pint", "oz"), (None, None, "half pint"))
+        self.assertEqual(C._size("200 mls each", "oz"), (None, None, "200 mls each"))
+
+    def build(self, sizes):
+        from openpyxl import Workbook
+        from openpyxl.worksheet.table import Table
+        tmp = tempfile.TemporaryDirectory(prefix="size-test-")
+        self.addCleanup(tmp.cleanup)
+        path = Path(tmp.name) / "Whiskey Collection.xlsx"
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "Sample"
+        for i, h in enumerate(["Bottle Code", "Distillery", "Name", "Type", "Size(oz)", "Quantity"], start=2):
+            ws.cell(row=8, column=i, value=h)
+        for n, size in enumerate(sizes, start=1):
+            for i, v in enumerate([f"S-{n}", "A Distillery", f"Sample {n}", "Bourbon", size, 1], start=2):
+                ws.cell(row=8 + n, column=i, value=v)
+        ws.add_table(Table(displayName="SampleList", ref=f"B8:G{8 + len(sizes) + 3}"))
+        wb.save(path)
+        wb.close()
+        return path
+
+    def test_the_loader_files_a_big_sample_as_millilitres(self):
+        coll = C.Collection(self.build([2, "200ml", 0.5, "100ml", None])).load()
+        rows = {r["code"]: r for r in coll.rows["Sample"]}
+        self.assertEqual((rows["S-1"]["sizeoz"], rows["S-1"].get("size_ml")), (2.0, None))
+        self.assertEqual((rows["S-2"]["sizeoz"], rows["S-2"]["size_ml"]), (None, 200.0))
+        self.assertEqual((rows["S-4"]["sizeoz"], rows["S-4"]["size_ml"]), (None, 100.0))
+        self.assertEqual((rows["S-5"]["sizeoz"], rows["S-5"].get("size_ml")), (None, None))
+        self.assertEqual([i.message for i in coll.issues if "size" in i.message], [],
+                         "a size with its unit is not a problem to report")
+        published = {s["code"]: s for s in coll.snapshot()["spirits"]}
+        self.assertEqual(published["S-2"]["size_ml"], 200.0, "and it is what the phone is sent")
+
+    def test_a_size_that_cannot_be_read_is_reported_not_swallowed(self):
+        coll = C.Collection(self.build([1, "a big one"])).load()
+        warnings = [i.message for i in coll.issues if i.level == "warn" and "size" in i.message]
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("row 10: a big one", warnings[0])
+        self.assertEqual([i for i in coll.errors if "size" in i.message], [],
+                         "a warning: it does not stop the collection loading")
+        self.assertEqual(len(coll.rows["Sample"]), 2)
+
+
 class TestAgainstRealWorkbook(unittest.TestCase):
     coll = None
     before = None

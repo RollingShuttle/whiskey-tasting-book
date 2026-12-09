@@ -79,7 +79,7 @@ a matching `tests/test_*.py` that runs standalone.
 
 ```
 pip install -r requirements.txt
-python -m unittest discover -s tests    # 851 tests, all passing
+python -m unittest discover -s tests    # 857 tests, all passing
 python tools/verify_gate.py             # SPEC §7 shipping gate (reads the master)
 python collection.py                    # health report, writes nothing
 ```
@@ -299,6 +299,17 @@ after Year, and the collection and retired row builders copy `size_ml`, `sizeoz`
 screen — **the Name column is sticky** (`.ptable th.t-name, td.t-name`), because a count read
 with no name beside it is a number about nothing. The rows under an opened name carry
 "· 1 oz · ×2" on both halves, and the phone's bottle page says "2 in stock".
+
+**A size may carry its unit** (8 Dec 2026). The Sample sheet's `Size(oz)` column is ounces, and
+the owner types a sample too big for ounces with its unit — "100ml", "200ml". `_num` read that
+as nothing, silently, so those samples had no size on any screen and no value per ounce.
+`collection._size(cell, unit)` reads a bare number in the column's own unit and believes a unit
+written in the cell (ml, cl, l, oz, fl oz): a "200ml" sample is filed as **`size_ml: 200.0` with
+`sizeoz: None`**, which every reader already understands — `sizeText` shows "200 ml", `_size_oz`
+converts it. So a Sample row may now carry `size_ml`; do not assume the sheet decides the unit.
+Text that is not a size is a **warning** in the health report with its row, never a silent
+blank. The fix reaches the screens when the PC is next Refreshed (the snapshot holds the parsed
+value, not the cell's text), and the phone at its next sync.
 
 **A review can be moved to another bottle** (26 Nov 2026) — the card was scored against the
 wrong one, typically the unopened bottle of a pair. A move is revision n+1 of the same card
