@@ -163,6 +163,14 @@ body.keyboard .tabs { display: none; }
   color: var(--muted); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em;
   margin-bottom: 6px;
 }
+/* "Select all", on the line with the name of a group that has a lot in it. Words, not a chip —
+   it is not one of the choices — with the 44-point target made up around them. */
+.flabel { display: flex; align-items: center; justify-content: space-between; }
+.fall {
+  position: relative; background: none; border: 0; padding: 0;
+  color: var(--brass-bright); font: inherit; letter-spacing: 0.04em;
+}
+.fall::before { content: ""; position: absolute; inset: -14px -12px; }
 .fopts { display: flex; flex-wrap: wrap; gap: 6px; }
 .fopts .chip { min-height: 38px; }
 /* "Whiskey", at the head of the types: a chip that stands for several. The broken edge says it

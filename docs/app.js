@@ -285,15 +285,38 @@ function activeFilters() {
   if (f.scored) out.push({ key: "scored", value: f.scored, label: f.scored === "yes" ? "Scored" : "Not scored" });
   // Every whiskey type ticked is one thing asked for, and reads as one: "Whiskey", not seven
   // chips trailing off the edge of the screen.
-  const whiskey = Store.allWhiskey(f.type, Store.filterChoices(knownSpirits()).type);
+  const offered = Store.filterChoices(knownSpirits());
+  const whiskey = Store.allWhiskey(f.type, offered.type);
   for (const key of ["status", "type", "kind", "region", "rarity"]) {
-    if (key === "type" && whiskey) out.push({ key, whiskey: true, label: "Whiskey" });
+    const mine = [];
+    if (key === "type" && whiskey) mine.push({ key, whiskey: true, label: "Whiskey" });
     for (const value of f[key]) {
       if (key === "type" && whiskey && Store.isWhiskey(value)) continue;
-      out.push({ key, value, label: key === "kind" ? KIND_LABELS[value] || value : value });
+      mine.push({ key, value, label: key === "kind" ? KIND_LABELS[value] || value : value });
+    }
+    // A group ticked nearly whole — Select all, then two taken back off — would be fifteen
+    // chips in a row made for four. Past ROW_CHIPS the row says how many, as one chip that
+    // takes the group off; the panel is where a single one of them is taken back.
+    if (mine.length > ROW_CHIPS) {
+      const every = (offered[key] || []).length > 0 && offered[key].every((v) => f[key].includes(v));
+      out.push({ key, group: true,
+                 label: every ? `Every ${GROUP_NAMES[key].toLowerCase()}` : `${GROUP_NAMES[key]} · ${f[key].length}` });
+    } else {
+      out.push(...mine);
     }
   }
   return out;
+}
+const GROUP_NAMES = { status: "Status", type: "Type", kind: "Kind", region: "Region", rarity: "Rarity" };
+const ROW_CHIPS = 4;          // more chips than this from one group, and the row counts them instead
+const MANY_CHOICES = 6;       // a group with this many choices or more offers Select all
+
+/** Tick everything in a group, or nothing. "Everything but tequila and rum" is all of them and
+    two taps, where it was fifteen. */
+function setGroup(key, values) {
+  app.filters[key] = [...values];
+  paintFilters();
+  paintRows();
 }
 
 /** Tick every whiskey type there is, or take them all off if they all were (Store.toggleWhiskey).
@@ -341,7 +364,8 @@ function paintFilters() {
     active.length
       ? [...active.map((a) => el("button", {
           type: "button", class: "chip on", "aria-label": `Remove the filter ${a.label}`,
-          onclick: () => (a.whiskey ? toggleWhiskey() : toggleFilter(a.key, a.value)),
+          onclick: () => (a.group ? setGroup(a.key, []) : a.whiskey ? toggleWhiskey()
+            : toggleFilter(a.key, a.value)),
         }, a.label, el("span", { class: "x", "aria-hidden": "true" }, "×"))),
          el("button", { type: "button", class: "chip", onclick: () => set({}) }, "Clear")]
       : filterShortcuts().map(([label, patch]) =>
@@ -382,9 +406,18 @@ function paintFilters() {
       others.length ? el("div", { class: "fopts" }, ...others.map((o) => choice(g, o))) : null,
     ];
   };
+  // Beside the name of a group with a lot in it: Select all, which becomes Clear once it is.
+  const allButton = (g) => {
+    if (g.one || g.options.length < MANY_CHOICES) return null;
+    const values = g.options.map(([value]) => value);
+    const all = values.every((v) => app.filters[g.key].includes(v));
+    return el("button", { type: "button", class: "fall",
+                          onclick: () => setGroup(g.key, all ? [] : values) },
+      all ? "Clear" : "Select all");
+  };
   fill(panel,
     ...filterGroups().map((g) => el("div", { class: "fgroup" },
-      el("div", { class: "flabel" }, g.label), ...choices(g))),
+      el("div", { class: "flabel" }, el("span", {}, g.label), allButton(g)), ...choices(g))),
     el("div", { class: "fnote" },
       "Within a group, any of your choices will do. Across groups, all of them must hold."),
     el("div", { class: "actions" },

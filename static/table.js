@@ -30,6 +30,7 @@ const TableView = (() => {
     tastings: { key: "date", dir: "desc" },
   };
   const FACETS = ["source", "type", "region", "rarity", "status"];
+  const MANY_CHOICES = 6;          // a filter with this many values or more offers Select all
 
   /** A collection row is scored when it has counted sittings; a review row when it has a total
       (a draft has none yet). */
@@ -345,6 +346,13 @@ const TableView = (() => {
         : null;
       if (whiskeyBox) whiskeyBox.indeterminate = !whiskey && family.some((t) => picked.includes(t));
       const shown = whiskey ? ["Whiskey", ...picked.filter((v) => !isWhiskey(v))] : picked;
+      // A long list can be ticked whole: "everything but tequila and rum" is all of them and
+      // two clicks. The button is at the head of the list, where it is seen without scrolling.
+      const everything = values.every((v) => picked.includes(v));
+      const selectAll = values.length >= MANY_CHOICES && !everything
+        ? el("button", { type: "button", class: "ghost t-all",
+                         onclick: () => { f[key] = [...values]; keepPlace(); } }, "Select all")
+        : null;
       const choice = (v) => el("label", { class: "t-choice" },
         el("input", { type: "checkbox", checked: picked.includes(v),
           onchange: (e) => {
@@ -354,6 +362,7 @@ const TableView = (() => {
       // A master type is drawn as one: its own types under it, set in on a rule, and the types
       // that are not whiskey below the block — so what the tick stands for can be read off.
       const menu = el("div", { class: "t-facet-menu" },
+        selectAll,
         ...(whiskeyBox
           ? [el("label", { class: "t-choice t-master" }, whiskeyBox,
                "Whiskey", el("span", { class: "t-master-n" }, `all ${family.length}`)),
@@ -368,6 +377,7 @@ const TableView = (() => {
                                   open: T.openFacet === key ? "" : null },
         el("summary", { "aria-label": `Filter by ${key}` },
           !picked.length ? name
+            : everything && values.length >= MANY_CHOICES ? `${name}: all`
             : shown.length <= 2 ? `${name}: ${shown.join(", ")}` : `${name} · ${shown.length}`),
         menu);
       box.addEventListener("toggle", () => {

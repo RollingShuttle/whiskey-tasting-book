@@ -1468,7 +1468,8 @@ class TestTheCollectionsFiltersCombine(unittest.TestCase):
 
     def test_what_is_in_force_is_on_the_row_and_comes_off_with_a_tap(self):
         paint = self.fn("function paintFilters(")
-        self.assertIn("onclick: () => (a.whiskey ? toggleWhiskey() : toggleFilter(a.key, a.value))", paint)
+        self.assertIn("a.whiskey ? toggleWhiskey()", paint)
+        self.assertIn(": toggleFilter(a.key, a.value)),", paint)
         self.assertIn("`Filters · ${active.length}`", paint)
         self.assertIn('onclick: () => set({}) }, "Clear")', paint)
         active = self.fn("function activeFilters(")
@@ -1688,10 +1689,49 @@ class TestTheTypeFilterOffersWhiskey(unittest.TestCase):
 
     def test_all_of_them_ticked_reads_as_one_chip(self):
         active = self.fn("function activeFilters()")
-        self.assertIn('if (key === "type" && whiskey) out.push({ key, whiskey: true, label: "Whiskey" });', active)
+        self.assertIn('if (key === "type" && whiskey) mine.push({ key, whiskey: true, label: "Whiskey" });', active)
         self.assertIn('if (key === "type" && whiskey && Store.isWhiskey(value)) continue;', active)
-        self.assertIn("onclick: () => (a.whiskey ? toggleWhiskey() : toggleFilter(a.key, a.value)),",
-                      self.fn("function paintFilters()"))
+        self.assertIn("a.whiskey ? toggleWhiskey()", self.fn("function paintFilters()"))
+
+class TestSelectAllInTheBigFilterGroups(unittest.TestCase):
+    """Type and Region have a lot in them. Select all ticks a whole group, so "everything but
+    tequila and rum" is all of them and two taps — and the row above does not fill with chips."""
+
+    def setUp(self):
+        self.js = code("app.js")
+        self.css = text("style.css")
+
+    def fn(self, start):
+        block = self.js[self.js.index(start):]
+        return block[:block.index("\nfunction ")]
+
+    def test_a_group_with_a_lot_in_it_offers_select_all_beside_its_name(self):
+        paint = self.fn("function paintFilters()")
+        self.assertIn("if (g.one || g.options.length < MANY_CHOICES) return null;", paint,
+                      "not Scored, which takes one answer, and not the short groups")
+        self.assertIn('el("div", { class: "flabel" }, el("span", {}, g.label), allButton(g))', paint)
+        self.assertIn("const MANY_CHOICES = 6;", self.js)
+
+    def test_it_ticks_every_choice_and_then_offers_to_clear_them(self):
+        paint = self.fn("function paintFilters()")
+        self.assertIn("onclick: () => setGroup(g.key, all ? [] : values) },", paint)
+        self.assertIn('all ? "Clear" : "Select all");', paint)
+        group = self.fn("function setGroup(")
+        self.assertIn("app.filters[key] = [...values];", group)
+        self.assertLess(group.index("paintFilters();"), group.index("paintRows();"))
+
+    def test_a_group_ticked_nearly_whole_is_one_chip_in_the_row(self):
+        active = self.fn("function activeFilters()")
+        self.assertIn("if (mine.length > ROW_CHIPS) {", active)
+        self.assertIn("`Every ${GROUP_NAMES[key].toLowerCase()}`", active)
+        self.assertIn("`${GROUP_NAMES[key]} · ${f[key].length}`", active)
+        self.assertIn("out.push(...mine);", active, "a few are still a chip each")
+        self.assertIn("a.group ? setGroup(a.key, [])", self.fn("function paintFilters()"),
+                      "and that one chip takes the whole group off")
+
+    def test_the_button_is_words_with_a_full_size_target(self):
+        self.assertIn(".fall::before { content: \"\"; position: absolute; inset: -14px -12px; }", self.css)
+        self.assertIn(".flabel { display: flex; align-items: center; justify-content: space-between; }", self.css)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

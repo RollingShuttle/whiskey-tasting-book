@@ -2644,5 +2644,21 @@ class TestWhiskeyInTheDesktopsTypeFilter(unittest.TestCase):
         self.assertIn("shown.length <= 2 ? `${name}: ${shown.join(\", \")}` : `${name} · ${shown.length}`",
                       self.table)
 
+class TestSelectAllInTheDesktopsLongFilters(unittest.TestCase):
+    """The same in the desktop table: a filter with a lot of values can be ticked whole."""
+
+    def setUp(self):
+        self.table = (ROOT / "static" / "table.js").read_text(encoding="utf-8")
+
+    def test_a_long_list_opens_with_select_all(self):
+        self.assertIn("const MANY_CHOICES = 6;", self.table)
+        self.assertIn("const selectAll = values.length >= MANY_CHOICES && !everything", self.table)
+        self.assertIn("onclick: () => { f[key] = [...values]; keepPlace(); } }, \"Select all\")", self.table)
+        menu = self.table[self.table.index('const menu = el("div", { class: "t-facet-menu" },'):]
+        self.assertLess(menu.index("selectAll,"), menu.index("...(whiskeyBox"), "at the head of the list")
+
+    def test_the_button_outside_says_all_rather_than_a_count(self):
+        self.assertIn("everything && values.length >= MANY_CHOICES ? `${name}: all`", self.table)
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

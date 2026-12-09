@@ -756,6 +756,10 @@ reads as a website someone bookmarked, and it breaks in specific ways in the bar
   one. It is drawn as a master type: its types are listed under it, set in, with the other
   types below. It ticks the types themselves, so each can still be taken off singly; with all of
   them ticked the filter reads "Whiskey". Phone and desktop alike.
+- **Select all** (8 Dec 2026) is offered in any filter group with six choices or more — Type and
+  Region. It ticks the whole group, for "everything except these two"; once all are ticked it
+  reads Clear. A group ticked past four choices shows in the row of filters as one chip that
+  counts them ("Type · 15", "Every region"). Phone and desktop alike.
 - **Compare opens on a table of every score.** One row per scored spirit — finished bottles and
   bar pours included, since this is the record of what was given — and across it the total, the
   medal, the flavor total (the whole card less the categories the rubric marks `flavour: false`),

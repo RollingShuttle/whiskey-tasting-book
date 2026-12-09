@@ -79,7 +79,7 @@ a matching `tests/test_*.py` that runs standalone.
 
 ```
 pip install -r requirements.txt
-python -m unittest discover -s tests    # 834 tests, all passing
+python -m unittest discover -s tests    # 840 tests, all passing
 python tools/verify_gate.py             # SPEC §7 shipping gate (reads the master)
 python collection.py                    # health report, writes nothing
 ```
@@ -275,6 +275,17 @@ in force shows one **Whiskey ×** chip in their place (`activeFilters`), counted
 desktop it is the first tick in the Type facet, `.t-sub` under it — half-set while only some are
 ticked — and the facet's button then reads "Type: Whiskey". It is offered only when it stands
 for more than one type on the shelf; a group with no master is the one row of choices it was.
+
+**A filter group with a lot in it offers Select all** (8 Dec 2026) — Type and Region on the
+owner's shelf; the rule is `MANY_CHOICES = 6` choices or more, never a named group, and never
+Scored, which takes one answer. The use is "everything but tequila and rum": all of them, then
+two taps. On the phone it is words beside the group's name (`.fall` in `.flabel`, a 44-point
+target made up around them; `allButton` / `setGroup` in `docs/app.js`) and reads **Clear** once
+every choice is ticked. So that the row of what is in force does not fill with chips,
+`activeFilters` gives a group more than `ROW_CHIPS = 4` chips' worth **one** chip — "Type · 15",
+or "Every type" when all are ticked — which takes the whole group off; a single choice is taken
+back in the panel. On the desktop it is the first thing in a long facet's list (`.t-all` in
+`facetMenu`), and the facet's button reads "Type: all".
 
 **A review can be moved to another bottle** (26 Nov 2026) — the card was scored against the
 wrong one, typically the unopened bottle of a pair. A move is revision n+1 of the same card
