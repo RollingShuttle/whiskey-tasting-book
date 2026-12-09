@@ -2336,7 +2336,7 @@ class TestTheReviewsSayWhoseTheyAre(unittest.TestCase):
 
     def test_it_is_shown_only_for_one_spirits_reviews(self):
         self.assertIn('if (T.mode !== "tastings") return null;', self.card)
-        self.assertIn("if (!sp || !list.every((r) => r.code === code)) return null;", self.card)
+        self.assertIn("if (!sp || (!T.back && !list.every((r) => r.code === code))) return null;", self.card)
 
     def test_the_score_sheets_fields_keep_their_widths(self):
         """Built as `field-${key}`, so a search for the class name finds no use of it — which is
@@ -2462,11 +2462,27 @@ class TestOpeningABottleAndComingBack(unittest.TestCase):
                          "window.scrollTo(0, back.y);", "T.back = null;"):
             self.assertIn(restored, closed)
 
-    def test_the_way_back_is_on_the_bottles_card(self):
+    def test_the_way_back_stands_above_the_bottle_whatever_else_is_true(self):
+        bar = self.fn("function bottleBar(list) {")
+        self.assertIn('onclick: () => closeSpirit() }, "← Back to the table")', bar)
+        self.assertIn("if (T.back) return bottleBar(list);", self.fn("function toolbar(list) {"))
         card = self.fn("function spiritCard(list) {")
-        self.assertIn('onclick: () => closeSpirit() }, "← Back to the table")', card)
         self.assertIn("(T.back && T.back.row.code === code ? T.back.row : null)", card,
-                      "even for a bottle since deleted from the workbook")
+                      "the card is there even for a bottle since deleted from the workbook")
+        self.assertIn("const code = T.back ? T.back.row.code : (T.filters.q || \"\").trim();", card)
+
+    def test_an_opened_bottle_has_none_of_the_tables_filters_on_its_page(self):
+        """A search box left there was a way to wander off the bottle with it still "open": no
+        card, no way back, no Clear filters, and the old filters waiting to reappear."""
+        bar = self.fn("function bottleBar(list) {")
+        for control in ("t-search", "facetMenu", 'aria-label": "Scored"', "t-clear", "modeBtn", "Book order"):
+            self.assertNotIn(control, bar)
+        self.assertIn('"Columns"', bar)
+
+    def test_a_bottle_is_opened_once(self):
+        """A double click's second press saved the bottle's own filters as the table's."""
+        opened = self.fn("async function openSpirit(row) {")
+        self.assertLess(opened.index("if (T.back) return;"), opened.index("T.back = {"))
 
     def test_leaving_by_a_chip_is_still_leaving_with_the_filters_intact(self):
         self.assertIn("if (T.back) return closeSpirit(mode);", self.fn("async function setMode(mode) {"))
@@ -2500,7 +2516,9 @@ class TestClearFilters(unittest.TestCase):
         self.assertNotIn("T.lens", block)
 
     def test_it_is_offered_only_when_something_is_filtered_and_no_bottle_is_open(self):
-        self.assertIn("anyFilter() && !T.back", self.src)
+        toolbar = self.src[self.src.index("function toolbar(list) {"):]
+        self.assertLess(toolbar.index("if (T.back) return bottleBar(list);"), toolbar.index("anyFilter()"),
+                        "an opened bottle's page has its own bar, and Clear filters is not on it")
         any_filter = self.src[self.src.index("function anyFilter() {"):]
         any_filter = any_filter[:any_filter.index("\n  }\n")]
         for part in ("f.q.trim()", "FACETS.some((k) => f[k].length)", 'f.scored !== "all"', 'f.owned !== "all"'):
@@ -2709,6 +2727,18 @@ class TestTheTableShowsSizeAndQuantity(AppCase):
     def test_an_opened_names_rows_in_the_score_list_say_how_much(self):
         page = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
         self.assertIn("...(member ? [sizeText(s), held > 1 ? `×${held}` : null] : [])];", page)
+
+class TestTheFiltersKeepTheirPlace(unittest.TestCase):
+    """The filter controls take a row of their own from the left edge. Beside the chips when they
+    fitted and under them when they did not, they sat at the right of a wide window in one list
+    and the left in the other."""
+
+    def test_the_controls_always_start_a_row_of_their_own(self):
+        css = (ROOT / "static" / "style.css").read_text(encoding="utf-8")
+        rule = css[css.index("\n.t-controls {"):]
+        rule = rule[:rule.index("}")]
+        self.assertIn("flex: 1 1 100%;", rule)
+        self.assertNotIn("margin-left: auto", rule)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

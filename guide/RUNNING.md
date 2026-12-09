@@ -142,8 +142,9 @@ have ever scored, one row per review, sortable and filterable like the rest of t
 
 Click any bottle in the Table's Collection — scored or not — and it opens: a card with the
 distillery, name, the facts (age, proof, year, rarity, size, what you paid) and the workbook's
-**special note**, with its reviews underneath. **← Back to the table** returns you to exactly
-where you were: the same filters, the same order, the same place in the list. The Compare table
+**special note**, with its reviews underneath. **← Back to the table**, above the card, returns you to exactly
+where you were: the same filters, the same order, the same place in the list. (The filter boxes
+are not shown while a bottle is open — they belong to the table, and are waiting for you there.) The Compare table
 and the Score list open a spirit's reviews under the same card.
 
 **On the phone:** open the bottle from Collection or Table. Its page shows the special note the

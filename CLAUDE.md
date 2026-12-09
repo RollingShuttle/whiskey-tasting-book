@@ -366,7 +366,16 @@ rarity, size, price paid, ABV and entry proof); **← Back to the table** on the
 pressed while a bottle is open leaves it the same way (`setMode` → `closeSpirit(mode)`), and the
 way in from another view (`focusTastings`) drops a saved table rather than stranding it. The card
 falls back to `T.back.row` for a bottle since deleted from the workbook, so the way back is
-always there. **Age** is a default column right after the name in both lists (`ageText`: the
+always there. **An opened bottle is a page of its own** (8 Dec 2026, a fix): while `T.back` is set the
+toolbar is `bottleBar` — the way back, Columns and CSV — and **none of the table's filter
+controls**, and `spiritCard` is drawn from `T.back.row.code` whatever the filters say. The
+search box used to stay on that page, and clearing it left the table with a bottle still "open":
+no card, no way back, no Clear filters, and the old filters waiting to reappear at the next chip.
+`openSpirit` also returns at once if a bottle is already open — a double click's second press
+used to save the bottle's own filters as the table's. And the filter controls take a row of
+their own from the left edge (`.t-controls { flex: 1 1 100% }`): with `margin-left: auto` they
+sat at the right of a wide window in one list and the left in the other.
+**Age** is a default column right after the name in both lists (`ageText`: the
 years, or the workbook's word such as NAS) — three ages of one name share every other word — and
 the reviews builder and `_encounter_stub` now copy `age` / `age_label`. **Clear filters**
 (`clearFilters`, shown by `anyFilter()` and never while a bottle is open) resets the search,

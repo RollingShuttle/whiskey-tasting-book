@@ -223,13 +223,15 @@ const TableView = (() => {
       so a search that merely starts with a code does not put one bottle's card over another's. */
   function spiritCard(list) {
     if (T.mode !== "tastings") return null;
-    const code = (T.filters.q || "").trim();
+    // An opened bottle's page shows its card whatever else is true; reviews reached from another
+    // view show one only while the search box still holds exactly that spirit's code.
+    const code = T.back ? T.back.row.code : (T.filters.q || "").trim();
     // A bottle since deleted from the workbook is in neither list; the row it was opened from
     // still says what it was, and the way back must be there whatever is found.
     const sp = code && (state.spirits.find((s) => s.code === code)
       || (state.encounters || []).find((s) => s.code === code)
       || (T.back && T.back.row.code === code ? T.back.row : null));
-    if (!sp || !list.every((r) => r.code === code)) return null;
+    if (!sp || (!T.back && !list.every((r) => r.code === code))) return null;
     const money = (v) => (v === null || v === undefined || v === "" ? null : `$${Number(v).toFixed(2)}`);
     const size = sp.size_ml ? `${+sp.size_ml} ml`
       : (sp.sizeoz || sp.size_oz) ? `${+(sp.sizeoz || sp.size_oz)} oz` : null;
@@ -249,12 +251,8 @@ const TableView = (() => {
         el("div", { class: "sheet-book-text" }, body)) : null;
     };
     return el("div", { class: "t-spirit", style: `border-left-color:${accentFor(sp.type)}` },
-      el("div", { class: "t-spirit-head" },
-        el("div", { class: "sheet-name" }, sp.name || sp.display_name,
-          sp.distillery ? el("span", { class: "sheet-dist" }, sp.distillery) : null),
-        T.back ? el("button", { class: "ghost", type: "button", id: "t-back",
-                                title: "The table as you left it: same filters, same order, same place",
-                                onclick: () => closeSpirit() }, "← Back to the table") : null),
+      el("div", { class: "sheet-name" }, sp.name || sp.display_name,
+        sp.distillery ? el("span", { class: "sheet-dist" }, sp.distillery) : null),
       el("div", { class: "sheet-meta" }, facts.join(" · ")),
       more.length ? el("div", { class: "sheet-meta" }, more.join(" · ")) : null,
       note("Special note", sp.special_note || sp.notes),
@@ -317,7 +315,26 @@ const TableView = (() => {
         : "nothing selected — pick at least one category"));
   }
 
+  /** What stands above an opened bottle: the way back, and the two things that still apply to a
+      list of its reviews. None of the table's filters — they are the table's, kept safe to be
+      put back, and a search box left on this page was a way to wander off it with the bottle
+      still "open": no card, no way back, no Clear, and the old filters waiting to reappear. */
+  function bottleBar(list) {
+    const bar = el("div", { class: "t-toolbar" },
+      el("button", { class: "ghost", type: "button", id: "t-back",
+                     title: "The table as you left it: same filters, same order, same place",
+                     onclick: () => closeSpirit() }, "← Back to the table"),
+      el("div", { class: "t-controls t-controls-end" },
+        el("button", { type: "button", class: "ghost",
+                       onclick: () => { T.chooser = !T.chooser; render(); } }, "Columns"),
+        el("button", { type: "button", class: "ghost", onclick: () => exportCSV(list),
+                       title: "The rows and columns on screen, as a file" }, "CSV")));
+    if (T.chooser) bar.append(chooser());
+    return el("div", {}, lensBar(), bar);
+  }
+
   function toolbar(list) {
+    if (T.back) return bottleBar(list);
     const f = T.filters;
     const modeBtn = (mode, label) =>
       el("button", { type: "button", class: `chip${T.mode === mode ? " active" : ""}`,
@@ -410,9 +427,8 @@ const TableView = (() => {
           el("option", { value: "scored" }, "Scored only"),
           el("option", { value: "unscored" }, "Not scored")),
       // Everything off at once. Each filter can be taken off where it was put on; this is for
-      // when there are three of them and the question has changed. Not while a bottle is open —
-      // the code in the search box there is not a filter anyone set, and Back is the way out.
-      anyFilter() && !T.back
+      // when there are three of them and the question has changed.
+      anyFilter()
         ? el("button", { type: "button", class: "ghost", id: "t-clear",
                          title: "Take off every filter", onclick: clearFilters }, "Clear filters")
         : null,
@@ -501,6 +517,9 @@ const TableView = (() => {
       code and leave the way back to be rebuilt by hand; and a bottle with no review could not be
       opened at all, which is most of an unscored shelf. */
   async function openSpirit(row) {
+    // One bottle at a time, and once: a double click's second press arrived while the first was
+    // still loading, and saved the *bottle's* filters as the table's to come back to.
+    if (T.back) return;
     const f = T.filters;
     const scroller = document.querySelector("#table-view .t-scroll");
     T.back = {
